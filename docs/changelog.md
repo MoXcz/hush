@@ -10,6 +10,8 @@ and date.
 
 ## Unreleased
 
+## 2.0.0
+
 ### Added
 
 - A Today tab: to-dos and timestamped notes for the day, each to-do with an optional daily target
