@@ -144,6 +144,7 @@ object SyncMerge {
                 .filter { it.uid !in local.sessionUids }
                 .map { if (it.tag != null && it.tag !in knownTags) it.copy(tag = null) else it }
                 .map { if (it.activity != null && it.activity !in knownActivities) it.copy(activity = null) else it }
+                .map { if (it.focusedMillis != null && !it.hasPlausibleFocus()) it.copy(focusedMillis = null) else it }
         // App rows only for sessions this database will have; a row for an unknown session waits for a later sync.
         val knownSessions = local.sessionUids + sessions.map { it.uid }
         val apps =
@@ -210,6 +211,9 @@ object SyncMerge {
             longBreakAfter in TimerSetting.LongBreakAfter.range &&
             color.length <= MAX_COLOR_LENGTH &&
             updatedBy.length <= MAX_ID_LENGTH
+
+    // A phase can't run longer than from its start to its end; a bad value falls back to the old rule.
+    private fun SessionRecord.hasPlausibleFocus(): Boolean = focusedMillis in 0..((endedAt ?: return false) - startedAt)
 
     private fun SessionRecord.isValid(): Boolean {
         val end = endedAt ?: return false

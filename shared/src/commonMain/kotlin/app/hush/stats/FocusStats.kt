@@ -33,13 +33,15 @@ data class DetoxStats(
 /** Pure aggregation of finished sessions. Days and weeks are local to [TimeZone]; weeks start on Monday. */
 object FocusStats {
     /**
-     * Time a finished work phase counts for: its planned length if it ran out, or the time it ran
-     * (start to end, capped at the planned length) if it was ended early.
+     * Time a finished work phase counts for: the time it actually ran (pauses out, overflow in).
+     * Rows from before that was kept count their planned length if they ran out, or start to end
+     * (capped at the planned length) if they were ended early.
      */
     fun focusTime(session: Session): Duration {
         if (session.type != SessionType.Work) return Duration.ZERO
         val planned = session.plannedMinutes.minutes
         val endedAt = session.endedAt ?: return Duration.ZERO
+        session.focused?.let { return it.coerceAtLeast(Duration.ZERO) }
         return when (session.outcome) {
             SessionOutcome.Completed -> planned
             SessionOutcome.Stopped, SessionOutcome.Abandoned -> (endedAt - session.startedAt).coerceIn(Duration.ZERO, planned)

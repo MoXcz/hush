@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 class FakeSessionRepository(
@@ -34,9 +35,10 @@ class FakeSessionRepository(
         endedAt: Instant,
         outcome: SessionOutcome,
         activityId: ActivityId?,
+        focused: Duration?,
     ): String {
         val id = SessionId(nextId++)
-        add(Session(id, SessionType.Work, profile, plannedMinutes, startedAt, endedAt, outcome, tagId, activityId, uidOf(id)))
+        add(Session(id, SessionType.Work, profile, plannedMinutes, startedAt, endedAt, outcome, tagId, activityId, uidOf(id), focused))
         return uidOf(id)
     }
 

@@ -16,7 +16,10 @@ interface Blocker {
     /** Blocking profiles (block lists) that can be started. Empty if none or not available. */
     suspend fun profiles(): List<BlockProfile>
 
-    /** Starts blocking with [profile] for [minutes]. The session expires on its own. */
+    /**
+     * Starts blocking with [profile] for [minutes]. The session expires on its own. Starting while a
+     * session runs replaces it, which is how the timer extends a block.
+     */
     suspend fun start(
         profile: ProfileId,
         minutes: Int,

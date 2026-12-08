@@ -11,6 +11,7 @@ import app.hush.blocklists.FakeBlockListRepository
 import app.hush.core.DeviceFeatures
 import app.hush.history.FakeSessionRepository
 import app.hush.settings.FakeSettingsRepository
+import app.hush.settings.Settings
 import app.hush.tags.FakeTagRepository
 import app.hush.tags.TagId
 import app.hush.timer.FakePhaseAlerts
@@ -313,5 +314,26 @@ class TimerViewModelTest {
             val vm = viewModel()
             act(vm, TimerAction.AddActivity("   "))
             assertTrue(activities.rows.value.isEmpty())
+        }
+
+    @Test
+    fun `overtime shows a full ring, the count-up and Finish ends it`() =
+        runTest {
+            settings.settings.value = Settings(overflowAfterEnd = true)
+            val vm = viewModel()
+            act(vm, TimerAction.Start)
+            advanceTimeBy(27.minutes)
+            runCurrent()
+            val state = vm.uiState.value
+            assertEquals(2.minutes, state.overtime)
+            assertEquals(1f, state.progress)
+            assertEquals(TimerStatus.Running, state.status)
+            assertFalse(state.canSwitchTag)
+            act(vm, TimerAction.Pause)
+            assertEquals(TimerStatus.Paused, vm.uiState.value.status)
+            assertEquals(2.minutes, vm.uiState.value.overtime)
+            act(vm, TimerAction.Finish)
+            assertNull(vm.uiState.value.overtime)
+            assertEquals(Phase.ShortBreak, vm.uiState.value.phase)
         }
 }

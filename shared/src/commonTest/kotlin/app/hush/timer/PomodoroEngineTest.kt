@@ -123,4 +123,32 @@ class PomodoroEngineTest {
         assertEquals(25, 25.minutes.wholeMinutesUp())
         assertEquals(15, (14.minutes + 30.seconds).wholeMinutesUp())
     }
+
+    @Test
+    fun `overflow counts up from the planned end and pauses keep it`() {
+        val started = PomodoroEngine.start(PomodoroEngine.initial(durations), now)
+        val over = PomodoroEngine.overflowFrom(started)
+        assertEquals(RunState.Overflowing(now + 25.minutes), over.run)
+        assertEquals(4.minutes, PomodoroEngine.overflow(over, now + 29.minutes))
+        assertEquals(kotlin.time.Duration.ZERO, PomodoroEngine.remaining(over, now + 29.minutes))
+
+        val paused = PomodoroEngine.pause(over, now + 29.minutes)
+        assertEquals(RunState.Paused(kotlin.time.Duration.ZERO, 4.minutes), paused.run)
+        assertEquals(4.minutes, PomodoroEngine.overflow(paused, now + 2.hours))
+        val resumed = PomodoroEngine.start(paused, now + 1.hours)
+        assertEquals(RunState.Overflowing(now + 1.hours - 4.minutes), resumed.run)
+        assertEquals(6.minutes, PomodoroEngine.overflow(resumed, now + 1.hours + 2.minutes))
+    }
+
+    @Test
+    fun `focused time leaves pauses out and counts overflow in`() {
+        val started = PomodoroEngine.start(PomodoroEngine.initial(durations), now)
+        assertEquals(10.minutes, PomodoroEngine.focused(started, now + 10.minutes))
+        val paused = PomodoroEngine.pause(started, now + 10.minutes)
+        val resumed = PomodoroEngine.start(paused, now + 1.hours)
+        assertEquals(15.minutes, PomodoroEngine.focused(resumed, now + 1.hours + 5.minutes))
+        val over = PomodoroEngine.overflowFrom(resumed)
+        assertEquals(32.minutes, PomodoroEngine.focused(over, now + 1.hours + 15.minutes + 7.minutes))
+        assertEquals(kotlin.time.Duration.ZERO, PomodoroEngine.focused(PomodoroEngine.initial(durations), now))
+    }
 }

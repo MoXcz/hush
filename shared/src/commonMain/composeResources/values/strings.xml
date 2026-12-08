@@ -38,6 +38,8 @@
   <string name="phase_long_break">Long break</string>
   <string name="timer_work_count">%1$d of %2$d</string>
   <string name="timer_start">Start</string>
+  <string name="timer_finish">Finish</string>
+  <string name="phase_over_time">Over time</string>
   <string name="timer_pause">Pause</string>
   <string name="timer_resume">Resume</string>
   <string name="timer_skip">Skip</string>
@@ -64,6 +66,8 @@
   <string name="settings_work_phases">%1$d work</string>
   <string name="settings_decrease">−</string>
   <string name="settings_increase">+</string>
+  <string name="settings_overflow">Keep counting after the end</string>
+  <string name="settings_overflow_summary">A work phase counts up past 0 until you tap Finish</string>
   <string name="settings_dim_clock_lock_screen">Dim clock on lock screen</string>
   <string name="settings_dim_clock_lock_screen_summary">Keep the dim clock visible when the phone locks</string>
   <string name="level_hours">%1$d h</string>

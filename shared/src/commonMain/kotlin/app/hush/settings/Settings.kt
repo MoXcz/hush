@@ -13,6 +13,8 @@ data class Settings(
     val selectedActivityId: ActivityId? = null,
     /** Keep the dim clock visible above the lock screen. */
     val dimClockShowWhenLocked: Boolean = false,
+    /** A work phase that reaches its end keeps counting up until Finish. Breaks and detox levels still end. */
+    val overflowAfterEnd: Boolean = false,
     /** The longest detox level; the path climbs to it from 1 h in 30-minute steps. */
     val detoxGoal: Duration = 4.hours,
 )

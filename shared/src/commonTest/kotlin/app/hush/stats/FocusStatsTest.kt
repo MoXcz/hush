@@ -138,4 +138,26 @@ class FocusStatsTest {
         assertEquals(DetoxStats(longestPassedMinutes = 90, attempts = 4, passed = 2), stats)
         assertEquals(DetoxStats(), FocusStats.detox(emptyList()))
     }
+
+    @Test
+    fun `a phase counts the time it actually ran when that is known, overflow included`() {
+        val start = Instant.parse("2026-11-05T09:00:00Z")
+        val over =
+            Session(
+                SessionId(nextId++),
+                SessionType.Work,
+                null,
+                25,
+                start,
+                start + 40.minutes,
+                SessionOutcome.Completed,
+                focused = 32.minutes,
+            )
+        val paused =
+            Session(SessionId(nextId++), SessionType.Work, null, 25, start, start + 1.hours, SessionOutcome.Stopped, focused = 10.minutes)
+        assertEquals(32.minutes, FocusStats.focusTime(over))
+        assertEquals(10.minutes, FocusStats.focusTime(paused))
+        // Older rows keep the old rule.
+        assertEquals(25.minutes, FocusStats.focusTime(work("2026-11-05T09:00:00Z", 25, ranFor = 40.minutes)))
+    }
 }

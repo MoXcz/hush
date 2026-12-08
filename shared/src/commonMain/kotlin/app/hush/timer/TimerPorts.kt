@@ -33,6 +33,9 @@ interface PhaseAlerts {
         next: Phase,
     )
 
+    /** A work phase reached its end and keeps counting (overflow on). Alerts once, like [phaseEnded]. */
+    fun overtimeStarted()
+
     /** Removes a phase-end alert that is still showing. */
     fun clear()
 }

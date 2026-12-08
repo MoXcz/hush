@@ -24,4 +24,11 @@ class TimerFormatTest {
         assertEquals("00:00", formatCountdown(Duration.ZERO))
         assertEquals("00:00", formatCountdown((-3).seconds))
     }
+
+    @Test
+    fun `overtime counts up with a plus, seconds rounded down`() {
+        assertEquals("+00:00", formatOvertime(Duration.ZERO))
+        assertEquals("+04:12", formatOvertime(4.minutes + 12.seconds + 999.milliseconds))
+        assertEquals("+1:02:03", formatOvertime(1.hours + 2.minutes + 3.seconds))
+    }
 }

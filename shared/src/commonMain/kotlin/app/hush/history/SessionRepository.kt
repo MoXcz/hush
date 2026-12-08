@@ -8,6 +8,8 @@ import app.hush.data.db.SessionEntity
 import app.hush.tags.TagId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -28,6 +30,7 @@ interface SessionRepository {
         endedAt: Instant,
         outcome: SessionOutcome,
         activityId: ActivityId? = null,
+        focused: Duration? = null,
     ): String
 
     /** Opens a detox attempt row; it stays open (no end, no outcome) until [finish]. */
@@ -62,6 +65,7 @@ class RoomSessionRepository(
         endedAt: Instant,
         outcome: SessionOutcome,
         activityId: ActivityId?,
+        focused: Duration?,
     ): String {
         val uid = Uuid.random().toString()
         dao.insert(
@@ -75,6 +79,7 @@ class RoomSessionRepository(
                 tagId = tagId?.value,
                 uid = uid,
                 activityId = activityId?.value,
+                focusedMillis = focused?.inWholeMilliseconds,
             ),
         )
         return uid
@@ -119,4 +124,5 @@ private fun SessionEntity.toSession(): Session =
         tagId = tagId?.let(::TagId),
         activityId = activityId?.let(::ActivityId),
         uid = uid,
+        focused = focusedMillis?.milliseconds,
     )

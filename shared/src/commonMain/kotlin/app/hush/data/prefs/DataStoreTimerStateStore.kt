@@ -27,6 +27,7 @@ class DataStoreTimerStateStore(
         val duration = prefs[Keys.durationMillis]?.milliseconds ?: return null
         val endsAt = prefs[Keys.endsAtMillis]
         val pausedRemaining = prefs[Keys.pausedRemainingMillis]
+        val overflowSince = prefs[Keys.overflowSinceMillis]
         return TimerSnapshot(
             phase = phase,
             completedWorkPhases = prefs[Keys.completedWorkPhases] ?: 0,
@@ -34,13 +35,15 @@ class DataStoreTimerStateStore(
             run =
                 when {
                     endsAt != null -> RunState.Running(Instant.fromEpochMilliseconds(endsAt))
-                    pausedRemaining != null -> RunState.Paused(pausedRemaining.milliseconds)
+                    overflowSince != null -> RunState.Overflowing(Instant.fromEpochMilliseconds(overflowSince))
+                    pausedRemaining != null -> RunState.Paused(pausedRemaining.milliseconds, prefs[Keys.pausedOverflowMillis]?.milliseconds)
                     else -> RunState.Ready
                 },
             blocking = prefs[Keys.blocking] ?: false,
             canStopEarly = prefs[Keys.canStopEarly] ?: true,
             startedAt = prefs[Keys.startedAtMillis]?.let(Instant::fromEpochMilliseconds),
             tagId = prefs[Keys.tagId]?.let(::TagId),
+            blockedUntil = prefs[Keys.blockedUntilMillis]?.let(Instant::fromEpochMilliseconds),
         )
     }
 
@@ -51,10 +54,25 @@ class DataStoreTimerStateStore(
             prefs[Keys.durationMillis] = snapshot.duration.inWholeMilliseconds
             prefs.remove(Keys.endsAtMillis)
             prefs.remove(Keys.pausedRemainingMillis)
+            prefs.remove(Keys.pausedOverflowMillis)
+            prefs.remove(Keys.overflowSinceMillis)
             when (val run = snapshot.run) {
-                RunState.Ready -> Unit
-                is RunState.Running -> prefs[Keys.endsAtMillis] = run.endsAt.toEpochMilliseconds()
-                is RunState.Paused -> prefs[Keys.pausedRemainingMillis] = run.remaining.inWholeMilliseconds
+                RunState.Ready -> {
+                    Unit
+                }
+
+                is RunState.Running -> {
+                    prefs[Keys.endsAtMillis] = run.endsAt.toEpochMilliseconds()
+                }
+
+                is RunState.Paused -> {
+                    prefs[Keys.pausedRemainingMillis] = run.remaining.inWholeMilliseconds
+                    run.overflow?.let { prefs[Keys.pausedOverflowMillis] = it.inWholeMilliseconds }
+                }
+
+                is RunState.Overflowing -> {
+                    prefs[Keys.overflowSinceMillis] = run.since.toEpochMilliseconds()
+                }
             }
             prefs[Keys.blocking] = snapshot.blocking
             prefs[Keys.canStopEarly] = snapshot.canStopEarly
@@ -62,6 +80,12 @@ class DataStoreTimerStateStore(
             if (startedAt == null) prefs.remove(Keys.startedAtMillis) else prefs[Keys.startedAtMillis] = startedAt.toEpochMilliseconds()
             val tagId = snapshot.tagId
             if (tagId == null) prefs.remove(Keys.tagId) else prefs[Keys.tagId] = tagId.value
+            val blockedUntil = snapshot.blockedUntil
+            if (blockedUntil == null) {
+                prefs.remove(Keys.blockedUntilMillis)
+            } else {
+                prefs[Keys.blockedUntilMillis] = blockedUntil.toEpochMilliseconds()
+            }
         }
     }
 
@@ -75,5 +99,8 @@ class DataStoreTimerStateStore(
         val canStopEarly = booleanPreferencesKey("timer_can_stop_early")
         val startedAtMillis = longPreferencesKey("timer_started_at_ms")
         val tagId = longPreferencesKey("timer_tag_id")
+        val overflowSinceMillis = longPreferencesKey("timer_overflow_since_ms")
+        val pausedOverflowMillis = longPreferencesKey("timer_paused_overflow_ms")
+        val blockedUntilMillis = longPreferencesKey("timer_blocked_until_ms")
     }
 }

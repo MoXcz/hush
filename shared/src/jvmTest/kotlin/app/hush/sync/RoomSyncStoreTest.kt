@@ -71,7 +71,7 @@ class RoomSyncStoreTest {
     fun `two databases synced both ways export the same data`() =
         runBlocking {
             phone.tags.add("Reading", TagColor.Sand, TimerDurations(work = 40.minutes))
-            phone.sessions.recordWork(null, TagId(4), 40, start, start + 40.minutes, SessionOutcome.Completed)
+            phone.sessions.recordWork(null, TagId(4), 40, start, start + 47.minutes, SessionOutcome.Completed, focused = 47.minutes)
             desktop.tags.update(
                 desktop.tags.tags
                     .first()[1]
@@ -94,6 +94,7 @@ class RoomSyncStoreTest {
                     .map { it.name },
             )
             assertEquals(2, phoneExport.sessions.size)
+            assertEquals(listOf(47 * 60_000L), desktopExport.sessions.mapNotNull { it.focusedMillis })
             assertEquals(MergeSummary(0, 0, 0), phone.syncFrom(desktop))
         }
 

@@ -47,6 +47,8 @@ data class TimerUiState(
     val activity: Activity? = null,
     /** Activities to pick from, in the "Doing" sheet. */
     val activities: List<Activity> = emptyList(),
+    /** Time past the end of a work phase with overflow on; null otherwise. Shows "Over time" and Finish. */
+    val overtime: Duration? = null,
 )
 
 sealed interface TimerAction {
@@ -57,6 +59,9 @@ sealed interface TimerAction {
     data object Skip : TimerAction
 
     data object Reset : TimerAction
+
+    /** Ends a work phase in overtime. */
+    data object Finish : TimerAction
 
     data object DismissNotice : TimerAction
 

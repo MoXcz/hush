@@ -18,6 +18,18 @@ class SyncMergeTest {
     }
 
     @Test
+    fun `a session keeps its focused time unless it's longer than start to end`() {
+        val plan =
+            SyncMerge.plan(
+                state(),
+                payload(sessions = listOf(session("ok", focusedMillis = 900), session("long", focusedMillis = 1_001), session("old"))),
+                "a",
+                now,
+            )
+        assertEquals(listOf(900L, null, null), plan.sessionInserts.map { it.focusedMillis })
+    }
+
+    @Test
     fun `an incoming session without a valid end is dropped`() {
         val plan = SyncMerge.plan(state(), payload(sessions = listOf(session("open", endedAt = null), session("ok"))), "a", now)
         assertEquals(listOf("ok"), plan.sessionInserts.map { it.uid })
@@ -390,7 +402,8 @@ fun session(
     tag: String? = null,
     profile: String? = "deep",
     activity: String? = null,
-) = SessionRecord(uid, type, profile, plannedMinutes, startedAt, endedAt, outcome, tag, activity)
+    focusedMillis: Long? = null,
+) = SessionRecord(uid, type, profile, plannedMinutes, startedAt, endedAt, outcome, tag, activity, focusedMillis)
 
 fun activity(
     uid: String,

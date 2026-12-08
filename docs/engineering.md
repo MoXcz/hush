@@ -145,7 +145,15 @@ collaborators are injected interfaces and only the controller writes its state.
   (`timer_*` keys in the settings DataStore) and restored at start. A running detox attempt is
   restored from its open `Session` row (`endedAt == null`).
 - History is written inside the owner's lock: a work phase when it expires (`Completed`) or is
-  skipped or reset after starting (`Stopped`); a detox attempt exactly once.
+  skipped or reset after starting (`Stopped`); a detox attempt exactly once. Each work row keeps
+  `focusedMillis`, the time it actually ran (pauses out), which Stats counts.
+- **Overflow** (setting, off by default): a work phase that reaches its end becomes
+  `RunState.Overflowing(since)` instead of ending; `since` moves by each pause, so the time over is
+  `now - since`. It's written as `Completed` at Finish (or skip/reset). Blocking continues in
+  15-minute chunks through `Blocker.start` (starting again replaces the end), renewed by the
+  phase-end wakeup a minute before each chunk ends. Renewal is best effort: a refused or denied
+  start (or a profile that can't stop early) leaves the last block to run out, without a notice.
+  Breaks and detox levels always end at 0.
 - Phase and level end is one idempotent `expireIfDue()` under a `Mutex`, because the loop, the alarm
   and app resume can all call it.
 
@@ -269,10 +277,11 @@ computer opens no port and announces nothing.
   exported to `shared/schemas` and committed. Every version bump gets a migration and a jvmTest
   (`MigrationTestHelper`); never `fallbackToDestructiveMigration`. Migrations keep producing their
   own version's rows (frozen seed SQL).
-- **Tables** (version 7): `session` (work phases and detox attempts, with `uid`, `tagId`,
-  `activityId`), `tag` (timer presets), `block_list` + `block_list_app`, `activity`, `session_app`
-  (apps per phase, keyed by the session's **uid** so synced rows attach on both devices) and
-  `activity_rule` (app key → activity uid). Seeded tags have fixed uids on every install.
+- **Tables** (version 8): `session` (work phases and detox attempts, with `uid`, `tagId`,
+  `activityId`, `focusedMillis`), `tag` (timer presets), `block_list` + `block_list_app`,
+  `activity`, `session_app` (apps per phase, keyed by the session's **uid** so synced rows attach
+  on both devices) and `activity_rule` (app key → activity uid). Seeded tags have fixed uids on
+  every install.
 - **Synced records** (tags, activities, rules) carry `updatedAtMillis`/`updatedBy` and a `deleted`
   tombstone and merge last-writer-wins; sessions and app rows are a union and never overwritten.
   Tag edits use column-specific updates so the uid is never wiped.

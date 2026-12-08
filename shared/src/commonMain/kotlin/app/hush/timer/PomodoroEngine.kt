@@ -22,7 +22,37 @@ object PomodoroEngine {
             is RunState.Running -> (run.endsAt - now).coerceIn(Duration.ZERO, snapshot.duration)
 
             is RunState.Paused -> run.remaining
+
+            is RunState.Overflowing -> Duration.ZERO
         }
+
+    /** Time past the end of a work phase in overtime; null otherwise. */
+    fun overflow(
+        snapshot: TimerSnapshot,
+        now: Instant,
+    ): Duration? =
+        when (val run = snapshot.run) {
+            is RunState.Overflowing -> (now - run.since).coerceAtLeast(Duration.ZERO)
+            is RunState.Paused -> run.overflow
+            RunState.Ready, is RunState.Running -> null
+        }
+
+    /** Time the phase has actually run, pauses left out and overflow included. */
+    fun focused(
+        snapshot: TimerSnapshot,
+        now: Instant,
+    ): Duration =
+        if (snapshot.run == RunState.Ready) {
+            Duration.ZERO
+        } else {
+            snapshot.duration - remaining(snapshot, now) + (overflow(snapshot, now) ?: Duration.ZERO)
+        }
+
+    /** A due work phase keeps counting from its end instead of ending. */
+    fun overflowFrom(snapshot: TimerSnapshot): TimerSnapshot {
+        val run = snapshot.run as? RunState.Running ?: return snapshot
+        return snapshot.copy(run = RunState.Overflowing(run.endsAt))
+    }
 
     fun isDue(
         snapshot: TimerSnapshot,
@@ -37,9 +67,18 @@ object PomodoroEngine {
         now: Instant,
     ): TimerSnapshot =
         when (val run = snapshot.run) {
-            RunState.Ready -> snapshot.copy(run = RunState.Running(now + snapshot.duration), startedAt = now)
-            is RunState.Paused -> snapshot.copy(run = RunState.Running(now + run.remaining))
-            is RunState.Running -> snapshot
+            RunState.Ready -> {
+                snapshot.copy(run = RunState.Running(now + snapshot.duration), startedAt = now)
+            }
+
+            is RunState.Paused -> {
+                val overflow = run.overflow
+                snapshot.copy(run = if (overflow != null) RunState.Overflowing(now - overflow) else RunState.Running(now + run.remaining))
+            }
+
+            is RunState.Running, is RunState.Overflowing -> {
+                snapshot
+            }
         }
 
     fun pause(
@@ -48,6 +87,7 @@ object PomodoroEngine {
     ): TimerSnapshot =
         when (snapshot.run) {
             is RunState.Running -> snapshot.copy(run = RunState.Paused(remaining(snapshot, now)))
+            is RunState.Overflowing -> snapshot.copy(run = RunState.Paused(Duration.ZERO, overflow(snapshot, now)))
             RunState.Ready, is RunState.Paused -> snapshot
         }
 

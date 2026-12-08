@@ -48,4 +48,28 @@ class DataStoreTimerStateStoreTest {
                 assertEquals(snapshot, store.load())
             }
         }
+
+    @Test
+    fun `overtime, paused overtime and the block's end round-trip`() =
+        runTest {
+            val since = Instant.parse("2026-11-05T09:25:00Z")
+            val snapshots =
+                listOf(
+                    TimerSnapshot(
+                        Phase.Work,
+                        0,
+                        25.minutes,
+                        RunState.Overflowing(since),
+                        blocking = true,
+                        startedAt = Instant.parse("2026-11-05T09:00:00Z"),
+                        blockedUntil = since + 15.minutes,
+                    ),
+                    TimerSnapshot(Phase.Work, 0, 25.minutes, RunState.Paused(kotlin.time.Duration.ZERO, 4.minutes + 12.seconds)),
+                    TimerSnapshot(Phase.Work, 0, 25.minutes, RunState.Paused(3.minutes)),
+                )
+            snapshots.forEach { snapshot ->
+                store.save(snapshot)
+                assertEquals(snapshot, store.load())
+            }
+        }
 }

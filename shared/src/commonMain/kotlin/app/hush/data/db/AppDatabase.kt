@@ -20,7 +20,7 @@ const val DATABASE_FILE_NAME = "hush.db"
         SessionAppEntity::class,
         ActivityRuleEntity::class,
     ],
-    version = 7,
+    version = 8,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -56,6 +56,6 @@ fun buildAppDatabase(
     builder
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(dispatchers.io)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
         .addCallback(SeedDefaultsCallback)
         .build()

@@ -298,6 +298,34 @@ class MigrationTest {
         }
 
     @Test
+    fun `migrating 1 to 8 runs every step`(): Unit =
+        runBlocking {
+            helper.createDatabase(1).close()
+            helper
+                .runMigrationsAndValidate(
+                    8,
+                    listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8),
+                ).close()
+        }
+
+    @Test
+    fun `migrating 7 to 8 keeps every session, with no focused time for old rows`(): Unit =
+        runBlocking {
+            helper.createDatabase(7).use { db ->
+                db.execSQL(
+                    "INSERT INTO session (id, type, profileId, plannedMinutes, startedAtMillis, endedAtMillis, outcome, tagId, uid) " +
+                        "VALUES (1, 'Work', 'deep', 25, 1000, 2000, 'Completed', 1, 'u1')",
+                )
+            }
+            helper.runMigrationsAndValidate(8, listOf(MIGRATION_7_8)).use { db ->
+                assertEquals(
+                    listOf(listOf("u1", 25L, "Completed", null)),
+                    db.selectRows("SELECT uid, plannedMinutes, outcome, focusedMillis FROM session"),
+                )
+            }
+        }
+
+    @Test
     fun `migrating 5 to 6 keeps sessions and apps, with no rules yet`(): Unit =
         runBlocking {
             helper.createDatabase(5).use { db ->

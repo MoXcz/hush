@@ -35,9 +35,11 @@ class FakeTimerStateStore(
 
 class FakeWakeupScheduler : WakeupScheduler {
     var scheduled: Instant? = null
+    var phaseEndSchedules = 0
 
     override fun schedulePhaseEnd(at: Instant) {
         scheduled = at
+        phaseEndSchedules++
     }
 
     override fun cancelPhaseEnd() {
@@ -58,6 +60,11 @@ class FakeWakeupScheduler : WakeupScheduler {
 class FakePhaseAlerts : PhaseAlerts {
     val ended = mutableListOf<Pair<Phase, Phase>>()
     var clears = 0
+    var overtimeAlerts = 0
+
+    override fun overtimeStarted() {
+        overtimeAlerts++
+    }
 
     override fun phaseEnded(
         ended: Phase,

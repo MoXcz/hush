@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 /** Current payload version. A newer one is refused ([DecodeResult.TooNew]), never half-read. */
 const val SYNC_PAYLOAD_VERSION = 1
 
-/** Older Hush ignores `activities`, `apps` and `activityRules`; this one ignores the old tag `rules`. */
+/** Older Hush ignores `activities`, `apps`, `activityRules` and `focusedMillis`; this one ignores the old tag `rules`. */
 @Serializable
 data class SyncPayload(
     val v: Int = SYNC_PAYLOAD_VERSION,
@@ -47,6 +47,8 @@ data class SessionRecord(
     val tag: String? = null,
     /** The activity's uid, not a local id. */
     val activity: String? = null,
+    /** Time a work phase actually ran, in ms; absent from older peers, which count the planned length. */
+    val focusedMillis: Long? = null,
 )
 
 /** An activity as it travels; merged like a tag (last writer wins, deletes are tombstones). */

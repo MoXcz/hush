@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
@@ -69,11 +70,13 @@ import app.hush.resources.ic_play_large
 import app.hush.resources.ic_restart_large
 import app.hush.resources.ic_skip_next_large
 import app.hush.resources.phase_long_break
+import app.hush.resources.phase_over_time
 import app.hush.resources.phase_short_break
 import app.hush.resources.phase_work
 import app.hush.resources.timer_blocking_off
 import app.hush.resources.timer_blocking_phone_only
 import app.hush.resources.timer_dim_clock_hint
+import app.hush.resources.timer_finish
 import app.hush.resources.timer_notice_cant_stop_early
 import app.hush.resources.timer_notice_dismiss
 import app.hush.resources.timer_notice_refused
@@ -164,8 +167,9 @@ fun TimerScreen(
     Column(modifier = modifier.fillMaxSize()) {
         ScreenTopBar(
             title = {
-                AnimatedContent(state.phase, transitionSpec = { verticalSwap(motionScheme.defaultSpatialSpec()) }) { phase ->
-                    ScreenTitle(stringResource(phase.label()), color = colors.accent)
+                val title = if (state.overtime != null) Res.string.phase_over_time else state.phase.label()
+                AnimatedContent(title, transitionSpec = { verticalSwap(motionScheme.defaultSpatialSpec()) }) {
+                    ScreenTitle(stringResource(it), color = colors.accent)
                 }
             },
         )
@@ -241,7 +245,7 @@ private fun TimerDial(
     modifier: Modifier = Modifier,
 ) {
     val hint = stringResource(Res.string.timer_dim_clock_hint)
-    val countdown = formatCountdown(state.remaining)
+    val countdown = state.overtime?.let(::formatOvertime) ?: formatCountdown(state.remaining)
     val fontSize by animateFloatAsState(
         targetValue = if (countdown.length < 6) 72f else 64f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
@@ -302,8 +306,10 @@ private fun TimerControls(
     val running = state.status == TimerStatus.Running
     val haptic = LocalHapticFeedback.current
     val showToggle = !running || state.canStopEarly
-    val showReset = state.canReset && state.canStopEarly
-    val showSkip = state.canStopEarly
+    val overtime = state.overtime != null
+    val showReset = !overtime && state.canReset && state.canStopEarly
+    val showSkip = !overtime && state.canStopEarly
+    val finishLabel = stringResource(Res.string.timer_finish)
     val toggleLabel =
         stringResource(
             when (state.status) {
@@ -315,13 +321,33 @@ private fun TimerControls(
     val resetLabel = stringResource(Res.string.timer_reset)
     val skipLabel = stringResource(Res.string.timer_skip)
     val tonal = IconButtonDefaults.filledTonalIconButtonColors(containerColor = colors.container, contentColor = colors.onContainer)
-    val sources = remember { List(3) { MutableInteractionSource() } }
+    val sources = remember { List(4) { MutableInteractionSource() } }
     ButtonGroup(
         overflowIndicator = { menuState ->
             ButtonGroupDefaults.OverflowIndicator(menuState, colors = tonal, modifier = Modifier.size(64.dp, 96.dp))
         },
         modifier = modifier.padding(16.dp),
     ) {
+        if (overtime) {
+            customItem(
+                buttonGroupContent = {
+                    Button(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onAction(TimerAction.Finish)
+                        },
+                        enabled = enabled,
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                        shapes = ButtonDefaults.shapes(),
+                        interactionSource = sources[3],
+                        modifier = Modifier.size(width = 128.dp, height = 96.dp).animateWidth(sources[3]),
+                    ) {
+                        Text(finishLabel, style = MaterialTheme.typography.titleLarge)
+                    }
+                },
+                menuContent = { menuState -> MenuEntry(finishLabel, menuState) { onAction(TimerAction.Finish) } },
+            )
+        }
         if (showToggle) {
             customItem(
                 buttonGroupContent = {

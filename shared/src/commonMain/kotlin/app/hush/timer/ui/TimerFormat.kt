@@ -13,4 +13,12 @@ internal fun formatCountdown(remaining: Duration): String {
     return if (hours > 0) "$hours:$mmss" else mmss
 }
 
+/** "+04:12" past the end of a work phase. Seconds round down, as a count-up does. */
+internal fun formatOvertime(overflow: Duration): String {
+    val totalSeconds = overflow.inWholeSeconds.coerceAtLeast(0)
+    val hours = totalSeconds / 3600
+    val mmss = "${((totalSeconds % 3600) / 60).twoDigits()}:${(totalSeconds % 60).twoDigits()}"
+    return if (hours > 0) "+$hours:$mmss" else "+$mmss"
+}
+
 private fun Long.twoDigits(): String = toString().padStart(2, '0')

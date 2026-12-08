@@ -108,6 +108,16 @@ class SettingsViewModelTest {
     private lateinit var vm: SettingsViewModel
 
     @Test
+    fun `the overflow switch turns keeping counting after the end on and off`() =
+        runTest {
+            vm = viewModel()
+            assertFalse(vm.uiState.value.overflowAfterEnd)
+            vm.onAction(SettingsAction.SetOverflowAfterEnd(true))
+            assertTrue(settings.settings.value.overflowAfterEnd)
+            assertTrue(vm.uiState.value.overflowAfterEnd)
+        }
+
+    @Test
     fun `lists the tags and opens one for editing`() =
         runTest {
             vm = viewModel()

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hush.timer.ui.formatCountdown
+import app.hush.timer.ui.formatOvertime
 import app.hush.ui.SharedTimerKeys
 import app.hush.ui.sharedTimerElement
 import app.hush.ui.theme.LocalAppFonts
@@ -89,7 +90,7 @@ fun DimClockScreen(
             )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = formatCountdown(state.remaining),
+                    text = state.overtime?.let(::formatOvertime) ?: formatCountdown(state.remaining),
                     modifier = Modifier.sharedTimerElement(SharedTimerKeys.COUNTDOWN),
                     color = DimText,
                     style =

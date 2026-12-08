@@ -21,4 +21,6 @@ data class SessionEntity(
     val uid: String,
     /** What the work phase was spent doing (an activity's local id), if the user picked one. */
     val activityId: Long? = null,
+    /** Time a work phase actually ran, in ms; null for detox attempts and rows from before version 8. */
+    val focusedMillis: Long? = null,
 )

@@ -46,7 +46,7 @@ class TimerService : Service() {
         ServiceCompat.startForeground(
             this,
             TimerNotifications.ONGOING_ID,
-            TimerNotifications.ongoing(this, content.phase, content.endsAt),
+            TimerNotifications.ongoing(this, content.phase, content.endsAt, content.overSince),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
         )
         if (rendering == null) {
@@ -67,7 +67,7 @@ class TimerService : Service() {
     }
 
     private fun render(content: Content) {
-        if (content.endsAt == null) {
+        if (content.endsAt == null && content.overSince == null) {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
             return
@@ -76,7 +76,10 @@ class TimerService : Service() {
             try {
                 NotificationManagerCompat
                     .from(this)
-                    .notify(TimerNotifications.ONGOING_ID, TimerNotifications.ongoing(this, content.phase, content.endsAt))
+                    .notify(
+                        TimerNotifications.ONGOING_ID,
+                        TimerNotifications.ongoing(this, content.phase, content.endsAt, content.overSince),
+                    )
             } catch (e: SecurityException) {
                 // Permission revoked between the check and the call; the foreground notice stays as it was.
             }
@@ -86,7 +89,9 @@ class TimerService : Service() {
     private data class Content(
         val phase: Phase,
         val endsAt: Instant?,
+        val overSince: Instant?,
     )
 
-    private fun TimerState.content() = Content(phase, (snapshot.run as? RunState.Running)?.endsAt)
+    private fun TimerState.content() =
+        Content(phase, (snapshot.run as? RunState.Running)?.endsAt, (snapshot.run as? RunState.Overflowing)?.since)
 }

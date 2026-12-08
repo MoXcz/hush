@@ -33,8 +33,18 @@ sealed interface RunState {
         val endsAt: Instant,
     ) : RunState
 
+    /** [overflow] is set when paused past the end: the time over so far. */
     data class Paused(
         val remaining: Duration,
+        val overflow: Duration? = null,
+    ) : RunState
+
+    /**
+     * A work phase past its end with overflow on, counting up until Finish. [since] moves forward by
+     * each pause, so the time over is always now minus [since].
+     */
+    data class Overflowing(
+        val since: Instant,
     ) : RunState
 }
 
@@ -53,9 +63,14 @@ data class TimerSnapshot(
     val startedAt: Instant? = null,
     /** The tag of a started work phase, fixed at Start so history is right even if the tag changes. */
     val tagId: TagId? = null,
+    /** When the blocker session ends; renewed before then while overflowing. */
+    val blockedUntil: Instant? = null,
 ) {
     /** A work phase has started (running or paused): its tag and length can't change any more. */
     val workInProgress: Boolean get() = phase == Phase.Work && run != RunState.Ready
+
+    /** Past the end of a work phase with overflow on, running or paused. */
+    val overtime: Boolean get() = run is RunState.Overflowing || (run as? RunState.Paused)?.overflow != null
 }
 
 data class TimerState(
@@ -66,7 +81,9 @@ data class TimerState(
     val tag: Tag? = null,
     /** The selected activity, written into each work phase as it's recorded. */
     val activity: Activity? = null,
+    /** Time past the end while in overtime, else null. */
+    val overflow: Duration? = null,
 ) {
     val phase: Phase get() = snapshot.phase
-    val isRunning: Boolean get() = snapshot.run is RunState.Running
+    val isRunning: Boolean get() = snapshot.run is RunState.Running || snapshot.run is RunState.Overflowing
 }

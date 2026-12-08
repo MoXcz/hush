@@ -63,6 +63,19 @@ class RoomSessionRepositoryTest {
         }
 
     @Test
+    fun `a work phase keeps the time it actually ran`() =
+        runBlocking {
+            repo.recordWork(null, TagId(1), 25, start, start + 40.minutes, SessionOutcome.Completed, focused = 32.minutes)
+            assertEquals(
+                32.minutes,
+                repo.history
+                    .first()
+                    .single()
+                    .focused,
+            )
+        }
+
+    @Test
     fun `path progress is the longest passed detox level`() =
         runBlocking {
             assertNull(repo.longestPassedLevelMinutes.first())

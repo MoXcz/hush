@@ -10,6 +10,15 @@ and date.
 
 ## Unreleased
 
+### Added
+
+- Settings → Timer → "Keep counting after the end": a work phase counts up past 0 ("Over time")
+  until you tap Finish, and keeps blocking apps until then. Off by default.
+
+### Changed
+
+- Stats count the time a work phase actually ran: paused time is left out and overtime counts.
+
 ## 1.1.0
 
 ### Added

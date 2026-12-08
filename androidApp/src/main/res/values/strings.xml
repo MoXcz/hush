@@ -11,6 +11,9 @@
   <string name="phase_long_break">Long break</string>
 
   <string name="phase_end_work">Work phase done</string>
+  <string name="phase_over_time">Over time</string>
+  <string name="overtime_started">Time\'s up</string>
+  <string name="overtime_started_text">Still counting. Tap Finish in Hush when you\'re done.</string>
   <string name="phase_end_break">Break\'s over</string>
   <string name="phase_end_next">Next: %1$s. Open the app to start it.</string>
 

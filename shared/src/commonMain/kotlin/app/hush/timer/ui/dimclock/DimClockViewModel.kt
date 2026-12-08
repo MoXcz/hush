@@ -23,6 +23,8 @@ import kotlin.time.Instant
 @Immutable
 data class DimClockUiState(
     val remaining: Duration = Duration.ZERO,
+    /** Shown as a count-up instead of [remaining] when set. */
+    val overtime: Duration? = null,
     val progress: Float = 0f,
     /** For the time of day. Changes once a minute, which also drives the burn-in shift. */
     val now: Instant = Instant.DISTANT_PAST,
@@ -47,6 +49,7 @@ class DimClockViewModel(
         ) { timer, now, showWhenLocked ->
             DimClockUiState(
                 remaining = timer.remaining,
+                overtime = timer.overflow,
                 progress = timer.progress(),
                 now = now,
                 showWhenLocked = showWhenLocked,

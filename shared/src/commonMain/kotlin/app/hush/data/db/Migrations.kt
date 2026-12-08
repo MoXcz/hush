@@ -194,3 +194,11 @@ val MIGRATION_6_7 =
             )
         }
     }
+
+/** Version 8 keeps the time a work phase actually ran; older rows stay null and count as before. */
+val MIGRATION_7_8 =
+    object : Migration(7, 8) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `session` ADD COLUMN `focusedMillis` INTEGER")
+        }
+    }

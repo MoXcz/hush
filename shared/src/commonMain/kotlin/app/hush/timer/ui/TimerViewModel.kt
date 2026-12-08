@@ -69,6 +69,7 @@ class TimerViewModel(
             TimerAction.Pause -> command { controller.pause() }
             TimerAction.Skip -> command { controller.skip() }
             TimerAction.Reset -> command { controller.reset() }
+            TimerAction.Finish -> command { controller.finish() }
             TimerAction.DismissNotice -> notice.value = null
             is TimerAction.SelectTag -> viewModelScope.launch { controller.selectTag(action.id) }
             is TimerAction.SelectActivity -> viewModelScope.launch { controller.selectActivity(action.id) }
@@ -124,7 +125,7 @@ internal fun TimerState.toUiState(
         status =
             when (snapshot.run) {
                 RunState.Ready -> TimerStatus.Ready
-                is RunState.Running -> TimerStatus.Running
+                is RunState.Running, is RunState.Overflowing -> TimerStatus.Running
                 is RunState.Paused -> TimerStatus.Paused
             },
         workPhase = (if (snapshot.phase == Phase.Work) completed + 1 else completed).coerceAtLeast(1),
@@ -142,10 +143,12 @@ internal fun TimerState.toUiState(
         canSwitchTag = !snapshot.workInProgress,
         activity = activity,
         activities = activities,
+        overtime = overflow,
     )
 }
 
 internal fun TimerState.progress(): Float {
+    if (snapshot.overtime) return 1f
     val total = snapshot.duration
     if (total <= kotlin.time.Duration.ZERO) return 0f
     return (1.0 - remaining / total).toFloat().coerceIn(0f, 1f)

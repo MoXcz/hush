@@ -34,6 +34,15 @@ class DataStoreSettingsRepositoryTest {
         }
 
     @Test
+    fun `overflow is off by default and can be turned on`() =
+        runTest {
+            val repo = DataStoreSettingsRepository(createSettingsDataStore { file.toString() })
+            assertEquals(false, repo.settings.first().overflowAfterEnd)
+            repo.setOverflowAfterEnd(true)
+            assertEquals(true, repo.settings.first().overflowAfterEnd)
+        }
+
+    @Test
     fun `stores the detox goal`() =
         runTest {
             val repo = DataStoreSettingsRepository(createSettingsDataStore { file.toString() })

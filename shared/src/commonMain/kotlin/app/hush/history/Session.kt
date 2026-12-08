@@ -5,6 +5,7 @@ import app.hush.activities.ActivityId
 import app.hush.blocker.ProfileId
 import app.hush.tags.TagId
 import kotlin.jvm.JvmInline
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -41,6 +42,8 @@ data class Session(
     val activityId: ActivityId? = null,
     /** Stable across devices; app times and sync refer to the session by it. */
     val uid: String = "",
+    /** Time a work phase actually ran (pauses out, overflow in); null for rows from before it was kept. */
+    val focused: Duration? = null,
 ) {
     val plannedEnd: Instant get() = startedAt + plannedMinutes.minutes
 }

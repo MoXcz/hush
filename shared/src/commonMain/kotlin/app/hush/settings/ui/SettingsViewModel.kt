@@ -86,6 +86,7 @@ data class SettingsUiState(
     /** The tag being added or edited, in a sheet; null when the sheet is closed. */
     val editor: TagEditor? = null,
     val dimClockShowWhenLocked: Boolean = false,
+    val overflowAfterEnd: Boolean = false,
     val detoxGoalMinutes: Int = 240,
     /** Detox goal and blocking; hidden where nothing can be blocked (desktop). */
     val showBlocking: Boolean = true,
@@ -193,6 +194,10 @@ sealed interface SettingsAction {
         val enabled: Boolean,
     ) : SettingsAction
 
+    data class SetOverflowAfterEnd(
+        val enabled: Boolean,
+    ) : SettingsAction
+
     data class StepDetoxGoal(
         val up: Boolean,
     ) : SettingsAction
@@ -267,6 +272,7 @@ class SettingsViewModel(
                 editor = editor,
                 rules = rules,
                 dimClockShowWhenLocked = settings.dimClockShowWhenLocked,
+                overflowAfterEnd = settings.overflowAfterEnd,
                 detoxGoalMinutes = settings.detoxGoal.inWholeMinutes.toInt(),
                 showBlocking = features.blocking,
                 blockingOn = extra.blockingOn,
@@ -408,6 +414,10 @@ class SettingsViewModel(
 
             is SettingsAction.SetDimClockShowWhenLocked -> {
                 viewModelScope.launch { settingsRepository.setDimClockShowWhenLocked(action.enabled) }
+            }
+
+            is SettingsAction.SetOverflowAfterEnd -> {
+                viewModelScope.launch { settingsRepository.setOverflowAfterEnd(action.enabled) }
             }
 
             is SettingsAction.StepDetoxGoal -> {

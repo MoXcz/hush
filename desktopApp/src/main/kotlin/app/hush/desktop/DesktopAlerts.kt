@@ -32,6 +32,8 @@ class DesktopAlerts(
         alert(title, "Next: ${next.label()}. Start it in Hush.")
     }
 
+    override fun overtimeStarted() = alert("Time's up", "Still counting. Finish it in Hush when you're done.")
+
     override fun levelPassed(
         levelMinutes: Int,
         advanced: Boolean,

@@ -14,6 +14,7 @@ import app.hush.history.FakeSessionRepository
 import app.hush.history.SessionOutcome
 import app.hush.history.SessionType
 import app.hush.settings.FakeSettingsRepository
+import app.hush.settings.Settings
 import app.hush.tags.FakeTagRepository
 import app.hush.tags.TagId
 import app.hush.timer.TestClock.Companion.START
@@ -832,5 +833,299 @@ class TimerControllerTest {
                     .single()
                     .activityId,
             )
+        }
+
+    private fun overflowOn() {
+        settings.settings.value = Settings(overflowAfterEnd = true)
+    }
+
+    @Test
+    fun `with overflow off a work phase ends at zero and records its planned length`() =
+        runTest {
+            val timer = controller()
+            timer.start()
+            advance(25.minutes)
+            assertEquals(Phase.ShortBreak, timer.snapshot.phase)
+            assertEquals(0, alerts.overtimeAlerts)
+            assertEquals(
+                25.minutes,
+                sessions.rows.value
+                    .single()
+                    .focused,
+            )
+        }
+
+    @Test
+    fun `with overflow on a work phase alerts once at zero and counts up until Finish`() =
+        runTest {
+            overflowOn()
+            val timer = controller()
+            timer.start()
+            advance(25.minutes)
+            assertEquals(Phase.Work, timer.snapshot.phase)
+            assertEquals(RunState.Overflowing(START + 25.minutes), timer.snapshot.run)
+            assertEquals(1, alerts.overtimeAlerts)
+            assertTrue(alerts.ended.isEmpty())
+            assertTrue(sessions.rows.value.isEmpty())
+            assertTrue(timer.state.value.isRunning)
+
+            advance(7.minutes + 12.seconds)
+            assertEquals(7.minutes + 12.seconds, timer.state.value.overflow)
+            assertEquals(1, alerts.overtimeAlerts)
+
+            assertEquals(TimerCommandResult.Ok, timer.finish())
+            assertEquals(Phase.ShortBreak, timer.snapshot.phase)
+            assertEquals(RunState.Ready, timer.snapshot.run)
+            val row = sessions.rows.value.single()
+            assertEquals(SessionOutcome.Completed, row.outcome)
+            assertEquals(32.minutes + 12.seconds, row.focused)
+            assertEquals(START + 32.minutes + 12.seconds, row.endedAt)
+            assertEquals(25, row.plannedMinutes)
+            assertEquals("stop", blocker.calls.last())
+            assertNull(wakeups.scheduled)
+        }
+
+    @Test
+    fun `overtime keeps blocking, renewed before each block runs out`() =
+        runTest {
+            overflowOn()
+            val timer = controller()
+            timer.start()
+            advance(25.minutes)
+            assertEquals(listOf("start:deep:25", "start:deep:15"), blockerCommands())
+            assertEquals(START + 25.minutes + 15.minutes, timer.snapshot.blockedUntil)
+            assertEquals(START + 39.minutes, wakeups.scheduled)
+
+            advance(14.minutes - 1.seconds)
+            assertEquals(2, blockerCommands().size)
+            advance(1.seconds)
+            assertEquals(listOf("start:deep:25", "start:deep:15", "start:deep:15"), blockerCommands())
+            assertEquals(START + 53.minutes, wakeups.scheduled)
+            assertTrue(timer.snapshot.blocking)
+        }
+
+    @Test
+    fun `breaks still end at zero with overflow on`() =
+        runTest {
+            overflowOn()
+            val timer = controller()
+            timer.skip()
+            timer.start()
+            advance(5.minutes)
+            assertEquals(Phase.Work, timer.snapshot.phase)
+            assertEquals(RunState.Ready, timer.snapshot.run)
+            assertEquals(0, alerts.overtimeAlerts)
+        }
+
+    @Test
+    fun `pause in overtime stops blocking, and paused time doesn't count`() =
+        runTest {
+            overflowOn()
+            val timer = controller()
+            timer.start()
+            advance(30.minutes)
+            assertEquals(TimerCommandResult.Ok, timer.pause())
+            assertEquals(RunState.Paused(Duration.ZERO, 5.minutes), timer.snapshot.run)
+            assertFalse(timer.snapshot.blocking)
+            assertNull(wakeups.scheduled)
+            assertTrue(timer.snapshot.overtime)
+
+            advance(1.hours)
+            assertEquals(5.minutes, timer.state.value.overflow)
+            assertEquals(TimerCommandResult.Ok, timer.start())
+            assertEquals(listOf("start:deep:25", "start:deep:15", "stop", "start:deep:15"), blockerCommands())
+            assertEquals(RunState.Overflowing(START + 1.hours + 25.minutes), timer.snapshot.run)
+            advance(2.minutes)
+            timer.finish()
+            assertEquals(
+                32.minutes,
+                sessions.rows.value
+                    .single()
+                    .focused,
+            )
+        }
+
+    @Test
+    fun `Finish works from a paused overtime`() =
+        runTest {
+            overflowOn()
+            val timer = controller()
+            timer.start()
+            advance(27.minutes)
+            timer.pause()
+            advance(10.minutes)
+            assertEquals(TimerCommandResult.Ok, timer.finish())
+            assertEquals(Phase.ShortBreak, timer.snapshot.phase)
+            assertEquals(
+                27.minutes,
+                sessions.rows.value
+                    .single()
+                    .focused,
+            )
+        }
+
+    @Test
+    fun `Finish does nothing outside overtime`() =
+        runTest {
+            overflowOn()
+            val timer = controller()
+            timer.start()
+            advance(10.minutes)
+            assertEquals(TimerCommandResult.Ok, timer.finish())
+            assertTrue(timer.snapshot.run is RunState.Running)
+            assertTrue(sessions.rows.value.isEmpty())
+        }
+
+    @Test
+    fun `skip or reset in overtime records the phase as completed with its time over`() =
+        runTest {
+            overflowOn()
+            val timer = controller()
+            timer.start()
+            advance(28.minutes)
+            timer.skip()
+            assertEquals(Phase.ShortBreak, timer.snapshot.phase)
+            timer.skip()
+            timer.start()
+            advance(26.minutes)
+            timer.reset()
+            assertEquals(TimerSnapshot(), timer.snapshot)
+            assertEquals(
+                listOf(SessionOutcome.Completed to 28.minutes, SessionOutcome.Completed to 26.minutes),
+                sessions.rows.value.map { it.outcome to it.focused },
+            )
+        }
+
+    @Test
+    fun `expiry is idempotent in overtime`() =
+        runTest {
+            overflowOn()
+            val timer = controller()
+            timer.start()
+            advance(25.minutes)
+            val calls = blocker.calls.size
+            repeat(3) { assertFalse(timer.expireIfDue()) }
+            assertEquals(1, alerts.overtimeAlerts)
+            assertEquals(calls, blocker.calls.size)
+            assertTrue(sessions.rows.value.isEmpty())
+        }
+
+    @Test
+    fun `overtime survives a restore and renews the block when due`() =
+        runTest {
+            overflowOn()
+            store.stored =
+                TimerSnapshot(
+                    duration = 25.minutes,
+                    run = RunState.Overflowing(START - 10.minutes),
+                    blocking = true,
+                    startedAt = START - 35.minutes,
+                    blockedUntil = START + 5.minutes,
+                )
+            val timer = controller()
+            assertEquals(RunState.Overflowing(START - 10.minutes), timer.snapshot.run)
+            assertEquals(10.minutes, timer.state.value.overflow)
+            assertEquals(0, alerts.overtimeAlerts)
+            assertTrue(blockerCommands().isEmpty())
+            advance(4.minutes)
+            assertEquals(listOf("start:deep:15"), blockerCommands())
+            timer.finish()
+            assertEquals(
+                39.minutes,
+                sessions.rows.value
+                    .single()
+                    .focused,
+            )
+        }
+
+    @Test
+    fun `a work phase that ran out while the process was dead goes into overtime on restore`() =
+        runTest {
+            overflowOn()
+            store.stored =
+                TimerSnapshot(
+                    duration = 25.minutes,
+                    run = RunState.Running(START - 10.minutes),
+                    blocking = true,
+                    startedAt = START - 35.minutes,
+                )
+            val timer = controller()
+            assertEquals(RunState.Overflowing(START - 10.minutes), timer.snapshot.run)
+            assertEquals(1, alerts.overtimeAlerts)
+            assertEquals(listOf("start:deep:15"), blockerCommands())
+            assertTrue(sessions.rows.value.isEmpty())
+        }
+
+    @Test
+    fun `overtime without a deep work list counts up without blocking`() =
+        runTest {
+            overflowOn()
+            blockLists.setApps(deep, emptySet())
+            val timer = controller()
+            timer.start()
+            advance(26.minutes)
+            assertEquals(RunState.Overflowing(START + 25.minutes), timer.snapshot.run)
+            assertFalse(timer.snapshot.blocking)
+            assertTrue(blockerCommands().isEmpty())
+            assertNull(wakeups.scheduled)
+        }
+
+    @Test
+    fun `a stopped work phase records the time it ran, pauses left out`() =
+        runTest {
+            val timer = controller()
+            timer.start()
+            advance(10.minutes)
+            timer.pause()
+            advance(1.hours)
+            timer.start()
+            advance(5.minutes)
+            timer.reset()
+            assertEquals(
+                15.minutes,
+                sessions.rows.value
+                    .single()
+                    .focused,
+            )
+        }
+
+    @Test
+    fun `a block that can't stop early isn't renewed, so Finish still ends overtime`() =
+        runTest {
+            overflowOn()
+            blocker.profiles = listOf(BlockProfile(deep, "Deep work", canStopEarly = false))
+            val timer = controller()
+            timer.start()
+            advance(25.minutes)
+            assertEquals(listOf("start:deep:25"), blockerCommands())
+            assertFalse(timer.snapshot.blocking)
+            assertEquals(TimerCommandResult.Ok, timer.finish())
+            assertEquals(Phase.ShortBreak, timer.snapshot.phase)
+        }
+
+    @Test
+    fun `a denied renewal keeps counting without blocking`() =
+        runTest {
+            overflowOn()
+            val timer = controller()
+            timer.start()
+            blocker.nextResult = BlockResult.Denied
+            advance(26.minutes)
+            assertTrue(timer.snapshot.run is RunState.Overflowing)
+            assertFalse(timer.snapshot.blocking)
+            assertNull(wakeups.scheduled)
+            assertEquals(TimerCommandResult.Ok, timer.finish())
+        }
+
+    @Test
+    fun `a lost connection on renewal keeps blocking unless the block is known to be gone`() =
+        runTest {
+            overflowOn()
+            val timer = controller()
+            timer.start()
+            blocker.nextResult = BlockResult.ConnectionLost
+            advance(25.minutes)
+            assertTrue(timer.snapshot.blocking)
+            assertEquals(START + 40.minutes, timer.snapshot.blockedUntil)
         }
 }

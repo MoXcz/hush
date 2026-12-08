@@ -48,16 +48,20 @@ object TimerNotifications {
         )
     }
 
-    /** The countdown is a system chronometer, so the notification only changes with the phase. */
+    /**
+     * The countdown is a system chronometer, so the notification only changes with the phase. In
+     * overtime it counts up from [overSince].
+     */
     fun ongoing(
         context: Context,
         phase: Phase,
         endsAt: Instant?,
+        overSince: Instant? = null,
     ): Notification =
         NotificationCompat
             .Builder(context, TIMER_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(phase.label()))
+            .setContentTitle(context.getString(if (overSince != null) R.string.phase_over_time else phase.label()))
             .setContentIntent(openApp(context))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -65,11 +69,12 @@ object TimerNotifications {
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .apply {
-                if (endsAt != null) {
-                    setWhen(endsAt.toEpochMilliseconds())
+                val base = overSince ?: endsAt
+                if (base != null) {
+                    setWhen(base.toEpochMilliseconds())
                     setShowWhen(true)
                     setUsesChronometer(true)
-                    setChronometerCountDown(true)
+                    setChronometerCountDown(overSince == null)
                 }
             }.build()
 
@@ -95,6 +100,19 @@ object TimerNotifications {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(if (ended == Phase.Work) R.string.phase_end_work else R.string.phase_end_break))
             .setContentText(context.getString(R.string.phase_end_next, context.getString(next.label())))
+            .setContentIntent(openApp(context))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .build()
+
+    internal fun overtimeStarted(context: Context): Notification =
+        NotificationCompat
+            .Builder(context, PHASE_END_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.overtime_started))
+            .setContentText(context.getString(R.string.overtime_started_text))
             .setContentIntent(openApp(context))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -147,6 +165,10 @@ class NotificationPhaseAlerts(
         next: Phase,
     ) {
         TimerNotifications.notify(context, TimerNotifications.PHASE_END_ID, TimerNotifications.phaseEnd(context, ended, next))
+    }
+
+    override fun overtimeStarted() {
+        TimerNotifications.notify(context, TimerNotifications.PHASE_END_ID, TimerNotifications.overtimeStarted(context))
     }
 
     override fun clear() {

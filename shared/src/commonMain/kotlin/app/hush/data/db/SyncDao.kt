@@ -191,6 +191,7 @@ private fun SessionEntity.toRecord(
         outcome = outcome.orEmpty(),
         tag = tagUid,
         activity = activityUid,
+        focusedMillis = focusedMillis,
     )
 
 private fun SessionRecord.toEntity(
@@ -207,4 +208,5 @@ private fun SessionRecord.toEntity(
         tagId = tagId,
         uid = uid,
         activityId = activityId,
+        focusedMillis = focusedMillis,
     )

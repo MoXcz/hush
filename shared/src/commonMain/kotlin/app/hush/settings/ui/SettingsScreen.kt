@@ -82,6 +82,8 @@ import app.hush.resources.settings_dim_clock_lock_screen_summary
 import app.hush.resources.settings_long_break
 import app.hush.resources.settings_long_break_after
 import app.hush.resources.settings_minutes
+import app.hush.resources.settings_overflow
+import app.hush.resources.settings_overflow_summary
 import app.hush.resources.settings_short_break
 import app.hush.resources.settings_sync
 import app.hush.resources.settings_sync_pair_computer
@@ -208,14 +210,20 @@ fun SettingsScreen(
                 leadingContent = { Icon(painterResource(Res.drawable.ic_add), contentDescription = null) },
             ) { Text(stringResource(Res.string.settings_add_activity)) }
 
-            if (state.showLockScreen || state.showAppUsage) {
-                SectionTitle(stringResource(Res.string.settings_timer))
-            }
-            val timerRows = listOf(state.showAppUsage, state.showLockScreen).count { it }
+            SectionTitle(stringResource(Res.string.settings_timer))
+            val timerRows = 1 + listOf(state.showAppUsage, state.showLockScreen).count { it }
+            SwitchRow(
+                label = stringResource(Res.string.settings_overflow),
+                checked = state.overflowAfterEnd,
+                onChange = { onAction(SettingsAction.SetOverflowAfterEnd(it)) },
+                index = 0,
+                count = timerRows,
+                supporting = stringResource(Res.string.settings_overflow_summary),
+            )
             if (state.showAppUsage) {
                 SegmentedListItem(
                     onClick = { onAction(SettingsAction.OpenAppUsage) },
-                    shapes = segmentedShapes(0, timerRows),
+                    shapes = segmentedShapes(1, timerRows),
                     colors = segmentedColors,
                     supportingContent = {
                         val on = if (state.appUsageSwitch) Res.string.settings_app_usage_on_switch else Res.string.settings_app_usage_on
