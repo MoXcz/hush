@@ -12,6 +12,11 @@
 
   <string name="phase_end_work">Work phase done</string>
   <string name="phase_over_time">Over time</string>
+  <string name="channel_reminders">Reminders</string>
+  <string name="channel_reminders_description">One notification at a to-do\'s suggested time</string>
+  <string name="reminder_text">Suggested for now</string>
+  <string name="reminder_text_target">Suggested for now · %1$d / %2$d min today</string>
+  <string name="reminder_start">Start</string>
   <string name="overtime_started">Time\'s up</string>
   <string name="overtime_started_text">Still counting. Tap Finish in Hush when you\'re done.</string>
   <string name="phase_end_break">Break\'s over</string>

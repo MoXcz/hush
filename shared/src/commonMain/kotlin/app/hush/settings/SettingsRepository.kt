@@ -31,6 +31,8 @@ interface SettingsRepository {
 
     suspend fun setOverflowAfterEnd(enabled: Boolean)
 
+    suspend fun setRemindersOn(enabled: Boolean)
+
     suspend fun setDetoxGoal(goal: Duration)
 }
 
@@ -46,6 +48,7 @@ class DataStoreSettingsRepository(
                 dimClockShowWhenLocked = prefs[Keys.dimClockShowWhenLocked] ?: defaults.dimClockShowWhenLocked,
                 detoxGoal = prefs[Keys.detoxGoalMinutes]?.minutes ?: defaults.detoxGoal,
                 overflowAfterEnd = prefs[Keys.overflowAfterEnd] ?: defaults.overflowAfterEnd,
+                remindersOn = prefs[Keys.remindersOn] ?: defaults.remindersOn,
             )
         }
 
@@ -73,6 +76,10 @@ class DataStoreSettingsRepository(
         dataStore.edit { prefs -> prefs[Keys.overflowAfterEnd] = enabled }
     }
 
+    override suspend fun setRemindersOn(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.remindersOn] = enabled }
+    }
+
     override suspend fun setDetoxGoal(goal: Duration) {
         dataStore.edit { prefs -> prefs[Keys.detoxGoalMinutes] = goal.inWholeMinutes.toInt() }
     }
@@ -84,6 +91,7 @@ class DataStoreSettingsRepository(
         val dimClockShowWhenLocked = booleanPreferencesKey("dim_clock_show_when_locked")
         val detoxGoalMinutes = intPreferencesKey("detox_goal_minutes")
         val overflowAfterEnd = booleanPreferencesKey("overflow_after_end")
+        val remindersOn = booleanPreferencesKey("reminders_on")
     }
 
     private companion object {

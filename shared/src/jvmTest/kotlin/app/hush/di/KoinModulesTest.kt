@@ -12,6 +12,8 @@ import app.hush.sync.SyncScheduler
 import app.hush.sync.SyncTransport
 import app.hush.timer.PhaseAlerts
 import app.hush.timer.WakeupScheduler
+import app.hush.today.ReminderAlarms
+import app.hush.today.ReminderNotifier
 import app.hush.usage.AppUsageReader
 import kotlinx.coroutines.CoroutineDispatcher
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -39,6 +41,8 @@ class KoinModulesTest {
                 Pairing::class,
                 SyncScheduler::class,
                 AppUsageReader::class,
+                ReminderAlarms::class,
+                ReminderNotifier::class,
                 // BlockListViewModel's list id, passed as a parameter.
                 String::class,
             )

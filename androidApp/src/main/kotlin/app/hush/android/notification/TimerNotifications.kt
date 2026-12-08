@@ -19,7 +19,7 @@ import app.hush.timer.Phase
 import app.hush.timer.PhaseAlerts
 import kotlin.time.Instant
 
-/** The two channels the guide allows: the ongoing timer (low) and the phase/level end (high). */
+/** The ongoing timer (low), the phase/level end (high) and reminders (default, see NotificationReminderNotifier). */
 object TimerNotifications {
     const val TIMER_CHANNEL = "timer"
     const val PHASE_END_CHANNEL = "phase_end"
@@ -44,6 +44,7 @@ object TimerNotifications {
                     .setDescription(context.getString(R.string.channel_phase_end_description))
                     .setVibrationEnabled(true)
                     .build(),
+                NotificationReminderNotifier.channel(context),
             ),
         )
     }
@@ -140,10 +141,17 @@ object TimerNotifications {
         context: Context,
         id: Int,
         notification: Notification,
+    ) = notify(context, null, id, notification)
+
+    internal fun notify(
+        context: Context,
+        tag: String?,
+        id: Int,
+        notification: Notification,
     ) {
         if (!canPost(context)) return
         try {
-            NotificationManagerCompat.from(context).notify(id, notification)
+            NotificationManagerCompat.from(context).notify(tag, id, notification)
         } catch (e: SecurityException) {
             // Permission revoked between the check and the call.
         }

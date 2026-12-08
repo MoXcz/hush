@@ -120,6 +120,16 @@ class SettingsViewModelTest {
         }
 
     @Test
+    fun `the reminders switch turns reminders off and on`() =
+        runTest {
+            vm = viewModel()
+            assertTrue(vm.uiState.value.remindersOn)
+            vm.onAction(SettingsAction.SetRemindersOn(false))
+            assertFalse(settings.settings.value.remindersOn)
+            assertFalse(vm.uiState.value.remindersOn)
+        }
+
+    @Test
     fun `lists the tags and opens one for editing`() =
         runTest {
             vm = viewModel()

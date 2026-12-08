@@ -30,6 +30,8 @@ import app.hush.sync.SyncTransport
 import app.hush.timer.PhaseAlerts
 import app.hush.timer.TimerController
 import app.hush.timer.WakeupScheduler
+import app.hush.today.ReminderAlarms
+import app.hush.today.ReminderNotifier
 import app.hush.usage.AppUsageReader
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
@@ -69,8 +71,8 @@ fun desktopModule(
     single { createSettingsDataStore { settingsFile.absolutePath } }
     single { createAppDatabase(dataDirectory, get()) }
     singleOf(::NoBlocker) binds arrayOf(Blocker::class, BlockerSetup::class)
-    single<WakeupScheduler> { NoWakeups() }
-    singleOf(::DesktopAlerts) binds arrayOf(PhaseAlerts::class, LevelAlerts::class)
+    single { NoWakeups() } binds arrayOf(WakeupScheduler::class, ReminderAlarms::class)
+    singleOf(::DesktopAlerts) binds arrayOf(PhaseAlerts::class, LevelAlerts::class, ReminderNotifier::class)
     // The desktop is the sync host: it shows the code and answers; it never starts a sync itself.
     singleOf(::DesktopPairing) bind Pairing::class
     single { NoSync() } binds arrayOf(SyncTransport::class, SyncScheduler::class)

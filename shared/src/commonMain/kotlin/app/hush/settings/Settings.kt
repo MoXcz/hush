@@ -17,6 +17,8 @@ data class Settings(
     val dimClockShowWhenLocked: Boolean = false,
     /** A work phase that reaches its end keeps counting up until Finish. Breaks and detox levels still end. */
     val overflowAfterEnd: Boolean = false,
+    /** One notification at each to-do's suggested time. */
+    val remindersOn: Boolean = true,
     /** The longest detox level; the path climbs to it from 1 h in 30-minute steps. */
     val detoxGoal: Duration = 4.hours,
 )

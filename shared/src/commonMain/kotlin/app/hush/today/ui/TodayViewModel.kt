@@ -9,7 +9,6 @@ import app.hush.activities.ActivityRepository
 import app.hush.core.TimeZoneSource
 import app.hush.history.SessionRepository
 import app.hush.timer.PomodoroEngine
-import app.hush.timer.StartRequests
 import app.hush.timer.TimerController
 import app.hush.today.AGENDA_TEXT_MAX_LENGTH
 import app.hush.today.AgendaDraft
@@ -19,6 +18,7 @@ import app.hush.today.AgendaRepository
 import app.hush.today.DayProgress
 import app.hush.today.DayRollover
 import app.hush.today.TARGET_MINUTES_RANGE
+import app.hush.today.TodoStarter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -158,7 +158,7 @@ class TodayViewModel(
     sessions: SessionRepository,
     activities: ActivityRepository,
     private val controller: TimerController,
-    private val starts: StartRequests,
+    private val starter: TodoStarter,
     private val zones: TimeZoneSource,
     private val clock: Clock,
 ) : ViewModel() {
@@ -267,8 +267,7 @@ class TodayViewModel(
     private fun start(uid: String) {
         viewModelScope.launch {
             when {
-                controller.selectAgendaItem(uid) -> {
-                    starts.request()
+                starter.start(uid) -> {
                     local.update { it.copy(openTimer = true, notice = null) }
                 }
 

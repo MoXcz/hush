@@ -16,6 +16,8 @@ and date.
   in minutes and a ▶ that starts the timer on it. Unfinished one-off to-dos move to the next day.
 - Settings → Today → Day templates: to-dos copied into Today each morning, per weekday.
 - The timer has a to-do chip; a work phase counts towards its to-do's target.
+- Reminders: one notification at a to-do's suggested time, with Start. Settings → Today → Reminders
+  turns them off. Android adds a "Reminders" notification channel.
 
 ## 1.2.0
 

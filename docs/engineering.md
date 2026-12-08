@@ -218,15 +218,23 @@ implementations at once.
 
 **Timer service.** A `specialUse` foreground service runs only while a Pomodoro phase is running and
 shows one notification with a system chronometer. A detox attempt runs no service: it's timestamps
-plus a wakeup. `POST_NOTIFICATIONS` is asked on the first Start; two channels (ongoing timer, phase
-or level end).
+plus a wakeup. `POST_NOTIFICATIONS` is asked on the first Start; three channels (ongoing timer,
+phase or level end, reminders).
 
 **Wakeups.** One `AlarmManager` scheduler behind `WakeupScheduler`, one `PendingIntent` per purpose:
 the phase end is exact (`setExactAndAllowWhileIdle`, falling back to inexact), the detox level check
 inexact. The level check runs one minute before the end and again at the end, because at the end a
 `None` from the blocker can't be told from an early stop. The alarm only wakes the app; the decision
-is `expireIfDue()` and, for detox, `activeSession()`. The boot receiver is enabled only while an
+is `expireIfDue()` and, for detox, `activeSession()`. `BootReceiver` is enabled only while an
 attempt is open. Not WorkManager (15-minute minimum, not for one-shots, one more dependency).
+
+**Reminders.** `ReminderController.check()` is the one place a to-do's reminder fires: it rolls the
+day, shows what's due since the stored last check (at most 30 minutes late; a stale suggestion is
+noise) and schedules the next. Two inexact alarms behind `ReminderAlarms` wake it: the next
+reminder and a day start a minute after local midnight, so a template's reminder exists on a day
+Hush isn't opened. `ReminderBootReceiver` is enabled only while reminders are on. While the app
+runs the controller also waits in process (the desktop's only way). Third channel: "Reminders"
+(default importance); Start opens the timer on that to-do (`OPEN_TODO_EXTRA`).
 
 **The built-in blocker.** An accessibility service listening only to window changes
 (`typeWindowStateChanged`, `canRetrieveWindowContent="false"`, `isAccessibilityTool="false"` set

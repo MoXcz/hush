@@ -6,6 +6,8 @@ import app.hush.core.ApplicationScope
 import app.hush.detox.LevelAlerts
 import app.hush.timer.Phase
 import app.hush.timer.PhaseAlerts
+import app.hush.today.AgendaItem
+import app.hush.today.ReminderNotifier
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -23,7 +25,8 @@ class DesktopAlerts(
     private val scope: ApplicationScope,
     private val dispatchers: AppDispatchers,
 ) : PhaseAlerts,
-    LevelAlerts {
+    LevelAlerts,
+    ReminderNotifier {
     override fun phaseEnded(
         ended: Phase,
         next: Phase,
@@ -41,6 +44,16 @@ class DesktopAlerts(
 
     // Desktop notifications expire on their own; there's nothing to take back.
     override fun clear() = Unit
+
+    override fun show(
+        item: AgendaItem,
+        minutesToday: Int,
+    ) {
+        val target = item.targetMinutes
+        alert(item.text, if (target != null) "Suggested for now · $minutesToday / $target min today" else "Suggested for now")
+    }
+
+    override fun cancel(uid: String) = Unit
 
     private fun alert(
         title: String,

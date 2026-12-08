@@ -43,6 +43,19 @@ class DataStoreSettingsRepositoryTest {
         }
 
     @Test
+    fun `reminders are on by default and can be turned off, and the picked to-do is kept`() =
+        runTest {
+            val repo = DataStoreSettingsRepository(createSettingsDataStore { file.toString() })
+            assertEquals(true, repo.settings.first().remindersOn)
+            repo.setRemindersOn(false)
+            repo.setSelectedAgendaItem("todo-1")
+            assertEquals(false, repo.settings.first().remindersOn)
+            assertEquals("todo-1", repo.settings.first().selectedAgendaItemUid)
+            repo.setSelectedAgendaItem(null)
+            assertEquals(null, repo.settings.first().selectedAgendaItemUid)
+        }
+
+    @Test
     fun `stores the detox goal`() =
         runTest {
             val repo = DataStoreSettingsRepository(createSettingsDataStore { file.toString() })

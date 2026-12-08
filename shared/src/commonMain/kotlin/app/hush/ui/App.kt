@@ -141,6 +141,8 @@ fun App(
     modifier: Modifier = Modifier,
     openPanic: Boolean = false,
     onPanicOpened: () -> Unit = {},
+    openTimer: Boolean = false,
+    onTimerOpened: () -> Unit = {},
 ) {
     HushTheme {
         val backStack = rememberNavBackStack(navConfig, Route.Timer)
@@ -150,6 +152,11 @@ fun App(
             backStack.add(Route.Path)
             backStack.add(Route.Grounding)
             onPanicOpened()
+        }
+        LaunchedEffect(openTimer) {
+            if (!openTimer) return@LaunchedEffect
+            backStack.selectTopLevel(Route.Timer)
+            onTimerOpened()
         }
         // Sub-screens (e.g. onboarding) keep their tab highlighted.
         val currentTab = backStack.lastOrNull { key -> topLevelDestinations.any { it.route == key } }

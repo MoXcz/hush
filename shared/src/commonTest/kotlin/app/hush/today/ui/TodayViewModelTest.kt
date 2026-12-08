@@ -18,6 +18,7 @@ import app.hush.today.AgendaDraft
 import app.hush.today.AgendaKind
 import app.hush.today.DayRollover
 import app.hush.today.FakeAgendaRepository
+import app.hush.today.TodoStarter
 import app.hush.usage.FakeAppUsageReader
 import app.hush.usage.FakeAppUsageRepository
 import app.hush.usage.WorkUsageRecorder
@@ -87,7 +88,7 @@ class TodayViewModelTest {
                 backgroundScope,
             )
         runCurrent()
-        return TodayViewModel(agenda, days, sessions, activities, timer, starts, { TimeZone.UTC }, clock).also { vm ->
+        return TodayViewModel(agenda, days, sessions, activities, timer, TodoStarter(timer, starts), { TimeZone.UTC }, clock).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
             runCurrent()
         }

@@ -11,6 +11,7 @@ import app.hush.android.sync.JobSchedulerSyncScheduler
 import app.hush.di.sharedModules
 import app.hush.sync.PeerStore
 import app.hush.today.DayRollover
+import app.hush.today.ReminderController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
@@ -29,6 +30,7 @@ class HushApp : Application() {
         TimerNotifications.createChannels(this)
         get<TimerServiceStarter>().start()
         get<DayRollover>().start()
+        get<ReminderController>().start()
         // The sync job is persisted; this only puts it back if the system no longer has it while paired.
         get<CoroutineScope>().launch {
             try {

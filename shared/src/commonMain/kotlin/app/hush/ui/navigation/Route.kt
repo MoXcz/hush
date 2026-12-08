@@ -55,3 +55,6 @@ sealed interface Route : NavKey {
 
 /** Launch extra (boolean) that opens the panic flow, sent by the blocker's block screen. */
 const val OPEN_PANIC_EXTRA = "app.hush.extra.OPEN_PANIC"
+
+/** Launch extra (a to-do's uid) from a reminder's Start: the timer opens on that to-do and starts. */
+const val OPEN_TODO_EXTRA = "app.hush.extra.OPEN_TODO"

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.hush.android.di
 
+import app.hush.android.alarm.AlarmReminderAlarms
 import app.hush.android.alarm.AlarmWakeupScheduler
 import app.hush.android.notification.NotificationLevelAlerts
 import app.hush.android.notification.NotificationPermission
 import app.hush.android.notification.NotificationPhaseAlerts
+import app.hush.android.notification.NotificationReminderNotifier
 import app.hush.android.service.TimerServiceStarter
 import app.hush.android.setup.ForegroundActivity
 import app.hush.android.sync.AndroidPairing
@@ -25,6 +27,8 @@ import app.hush.sync.SyncScheduler
 import app.hush.sync.SyncTransport
 import app.hush.timer.PhaseAlerts
 import app.hush.timer.WakeupScheduler
+import app.hush.today.ReminderAlarms
+import app.hush.today.ReminderNotifier
 import app.hush.usage.AppUsageReader
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.singleOf
@@ -47,6 +51,8 @@ val androidModule =
         single { createSettingsDataStore(androidContext()) }
         single { ForegroundActivity() }
         single<WakeupScheduler> { AlarmWakeupScheduler(androidContext()) }
+        single<ReminderAlarms> { AlarmReminderAlarms(androidContext()) }
+        single<ReminderNotifier> { NotificationReminderNotifier(androidContext()) }
         single<PhaseAlerts> { NotificationPhaseAlerts(androidContext()) }
         single<LevelAlerts> { NotificationLevelAlerts(androidContext()) }
         single { createAppDatabase(androidContext(), get()) }

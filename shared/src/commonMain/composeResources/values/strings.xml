@@ -297,6 +297,8 @@
   <string name="today_save">Save</string>
   <string name="settings_today">Today</string>
   <string name="settings_templates">Day templates</string>
+  <string name="settings_reminders">Reminders</string>
+  <string name="settings_reminders_summary">One notification at each suggested time</string>
   <string name="settings_templates_none">Copied into Today each morning</string>
   <string name="templates_title">Day templates</string>
   <string name="templates_hint">Copied into Today each morning. Edits reach the coming days, never today's list.</string>

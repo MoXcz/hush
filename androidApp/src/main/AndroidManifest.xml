@@ -72,6 +72,19 @@
       android:exported="false" />
 
     <receiver
+      android:name=".alarm.ReminderReceiver"
+      android:exported="false" />
+
+    <receiver
+      android:name=".alarm.ReminderBootReceiver"
+      android:enabled="false"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+      </intent-filter>
+    </receiver>
+
+    <receiver
       android:name=".alarm.BootReceiver"
       android:enabled="false"
       android:exported="false">

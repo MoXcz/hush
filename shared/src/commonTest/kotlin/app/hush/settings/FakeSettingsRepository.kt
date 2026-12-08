@@ -32,6 +32,10 @@ class FakeSettingsRepository(
         settings.update { it.copy(overflowAfterEnd = enabled) }
     }
 
+    override suspend fun setRemindersOn(enabled: Boolean) {
+        settings.update { it.copy(remindersOn = enabled) }
+    }
+
     override suspend fun setDetoxGoal(goal: Duration) {
         settings.update { it.copy(detoxGoal = goal) }
     }

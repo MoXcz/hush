@@ -84,6 +84,8 @@ import app.hush.resources.settings_long_break_after
 import app.hush.resources.settings_minutes
 import app.hush.resources.settings_overflow
 import app.hush.resources.settings_overflow_summary
+import app.hush.resources.settings_reminders
+import app.hush.resources.settings_reminders_summary
 import app.hush.resources.settings_short_break
 import app.hush.resources.settings_sync
 import app.hush.resources.settings_sync_pair_computer
@@ -273,8 +275,16 @@ fun SettingsScreen(
                 label = stringResource(Res.string.settings_templates),
                 onClick = onOpenTemplates,
                 index = 0,
-                count = 1,
+                count = 2,
                 supporting = state.templateNames.joinToString(", ").ifEmpty { stringResource(Res.string.settings_templates_none) },
+            )
+            SwitchRow(
+                label = stringResource(Res.string.settings_reminders),
+                checked = state.remindersOn,
+                onChange = { onAction(SettingsAction.SetRemindersOn(it)) },
+                index = 1,
+                count = 2,
+                supporting = stringResource(Res.string.settings_reminders_summary),
             )
 
             if (state.showBlocking) {
