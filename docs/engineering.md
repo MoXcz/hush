@@ -297,8 +297,11 @@ computer opens no port and announces nothing.
   once (`day_copy`) and moves unfinished one-off to-dos to it; a template copy's uid is
   `<template item uid>@<day>` and is stamped `updatedAt = 0`, so copies made on both devices merge
   and any real edit or delete wins.
-- **Synced records** (tags, activities, rules) carry `updatedAtMillis`/`updatedBy` and a `deleted`
-  tombstone and merge last-writer-wins; sessions and app rows are a union and never overwritten.
+- **Synced records** (tags, activities, rules, to-dos and notes, templates and their items) carry
+  `updatedAtMillis`/`updatedBy` and a `deleted` tombstone and merge last-writer-wins (the Today
+  records break a stamp tie on their content, so same-uid template copies settle on one); sessions,
+  app rows and filled days are a union and never overwritten. Payload version 2 (the Today list);
+  a version 1 payload is still read, and an older peer answers `TooNew`.
   Tag edits use column-specific updates so the uid is never wiped.
 - **Rules sort apps into activities, not tags:** tags are timer presets; activities say what the
   time was for. A phase with a picked activity counts fully for it; otherwise each app counts for its

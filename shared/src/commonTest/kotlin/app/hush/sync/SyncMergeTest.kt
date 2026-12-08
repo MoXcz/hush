@@ -376,7 +376,118 @@ class SyncMergeTest {
     private fun payload(
         vararg tags: TagRecord,
         sessions: List<SessionRecord> = emptyList(),
-    ) = SyncPayload(device = "remote", tags = tags.toList(), sessions = sessions)
+        agendaItems: List<AgendaItemRecord> = emptyList(),
+        templates: List<TemplateRecord> = emptyList(),
+        templateItems: List<TemplateItemRecord> = emptyList(),
+        copiedDays: List<String> = emptyList(),
+    ) = SyncPayload(
+        device = "remote",
+        tags = tags.toList(),
+        sessions = sessions,
+        agendaItems = agendaItems,
+        templates = templates,
+        templateItems = templateItems,
+        copiedDays = copiedDays,
+    )
+
+    @Test
+    fun `to-dos and templates are last writer wins, and a delete travels as a tombstone`() {
+        val local =
+            LocalSyncState(
+                emptyList(),
+                emptySet(),
+                agendaItems =
+                    listOf(
+                        agendaItem("a", "Old", updatedAt = 5, updatedBy = "a"),
+                        agendaItem("b", updatedAt = 9, updatedBy = "a"),
+                    ),
+                templates = listOf(TemplateRecord("t", "Weekdays", 0b11111, 0, false, 5, "a")),
+            )
+        val plan =
+            SyncMerge.plan(
+                local,
+                payload(
+                    agendaItems =
+                        listOf(
+                            agendaItem("a", "New", updatedAt = 6, updatedBy = "b"),
+                            agendaItem("b", deleted = true, updatedAt = 8, updatedBy = "b"),
+                        ),
+                    templates = listOf(TemplateRecord("t", "Weekdays", 0b11111, 0, true, 7, "b")),
+                    templateItems = listOf(TemplateItemRecord("i", "t", "Boot.dev", 30, 1140, null, 0, false, 7, "b")),
+                ),
+                "a",
+                now,
+            )
+        assertEquals(listOf("New"), plan.agendaUpserts.map { it.text })
+        assertEquals(listOf(true), plan.templateUpserts.map { it.deleted })
+        assertEquals(listOf("i"), plan.templateItemUpserts.map { it.uid })
+    }
+
+    @Test
+    fun `two copies of the same template item with the same zero stamp settle on one`() {
+        val phone = agendaItem("i@2026-12-07", "Boot.dev")
+        val desktop = agendaItem("i@2026-12-07", "Boot.dev (old template)")
+        val onPhone =
+            SyncMerge.plan(
+                LocalSyncState(emptyList(), emptySet(), agendaItems = listOf(phone)),
+                payload(agendaItems = listOf(desktop)),
+                "p",
+                now,
+            )
+        val onDesktop =
+            SyncMerge.plan(
+                LocalSyncState(emptyList(), emptySet(), agendaItems = listOf(desktop)),
+                payload(agendaItems = listOf(phone)),
+                "d",
+                now,
+            )
+        val phoneResult = onPhone.agendaUpserts.singleOrNull() ?: phone
+        val desktopResult = onDesktop.agendaUpserts.singleOrNull() ?: desktop
+        assertEquals(phoneResult, desktopResult)
+        assertTrue(onPhone.agendaUpserts.isEmpty() || onDesktop.agendaUpserts.isEmpty())
+    }
+
+    @Test
+    fun `filled days are a union and a session keeps its to-do`() {
+        val plan =
+            SyncMerge.plan(
+                LocalSyncState(emptyList(), emptySet(), copiedDays = setOf("2026-12-07")),
+                payload(sessions = listOf(session("s", agendaItem = "a")), copiedDays = listOf("2026-12-07", "2026-12-08", "2026-12-08")),
+                "a",
+                now,
+            )
+        assertEquals(listOf("2026-12-08"), plan.dayInserts)
+        assertEquals("a", plan.sessionInserts.single().agendaItem)
+    }
+
+    @Test
+    fun `invalid to-dos, templates and days are dropped without failing the sync`() {
+        val plan =
+            SyncMerge.plan(
+                state(),
+                payload(
+                    agendaItems =
+                        listOf(
+                            agendaItem("ok", "Leer 📚"),
+                            agendaItem("blank", ""),
+                            agendaItem("long", "x".repeat(201)),
+                            agendaItem("kind", kind = "Event"),
+                            agendaItem("day", day = "7 Dec"),
+                            agendaItem("target", targetMinutes = 0),
+                            agendaItem("remind", remindAt = 1440),
+                            agendaItem("u".repeat(65)),
+                        ),
+                    templates = listOf(TemplateRecord("t", "", 1, 0, false, 1, "a"), TemplateRecord("w", "W", 128, 0, false, 1, "a")),
+                    copiedDays = listOf("2026-12-07", "yesterday"),
+                ),
+                "a",
+                now,
+            )
+        assertEquals(listOf("ok"), plan.agendaUpserts.map { it.uid })
+        assertTrue(plan.templateUpserts.isEmpty())
+        assertEquals(listOf("2026-12-07"), plan.dayInserts)
+        assertEquals(10, plan.dropped)
+    }
 }
 
 fun tag(
@@ -403,7 +514,33 @@ fun session(
     profile: String? = "deep",
     activity: String? = null,
     focusedMillis: Long? = null,
-) = SessionRecord(uid, type, profile, plannedMinutes, startedAt, endedAt, outcome, tag, activity, focusedMillis)
+    agendaItem: String? = null,
+) = SessionRecord(uid, type, profile, plannedMinutes, startedAt, endedAt, outcome, tag, activity, focusedMillis, agendaItem)
+
+fun agendaItem(
+    uid: String,
+    text: String = "Boot.dev",
+    day: String = "2026-12-07",
+    kind: String = "Todo",
+    deleted: Boolean = false,
+    updatedAt: Long = 0,
+    updatedBy: String = "",
+    targetMinutes: Int? = 30,
+    remindAt: Int? = null,
+) = AgendaItemRecord(
+    uid = uid,
+    day = day,
+    kind = kind,
+    text = text,
+    targetMinutes = targetMinutes,
+    remindAt = remindAt,
+    createdDay = day,
+    createdAt = 1_000,
+    position = 0,
+    deleted = deleted,
+    updatedAt = updatedAt,
+    updatedBy = updatedBy,
+)
 
 fun activity(
     uid: String,

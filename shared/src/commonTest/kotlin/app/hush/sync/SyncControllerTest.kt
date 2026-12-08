@@ -99,7 +99,7 @@ class SyncControllerTest {
                     ExchangeResult.Rejected to SyncOutcome.Rejected,
                     ExchangeResult.TooNew to SyncOutcome.TooNew,
                     ExchangeResult.Failed to SyncOutcome.Failed,
-                    received(payloadFrom(COMPUTER.deviceId).copy(v = 2)) to SyncOutcome.TooNew,
+                    received(payloadFrom(COMPUTER.deviceId).copy(v = 3)) to SyncOutcome.TooNew,
                     ExchangeResult.Received("not json".encodeToByteArray()) to SyncOutcome.Failed,
                     received(payloadFrom("someone-else")) to SyncOutcome.Rejected,
                 )
@@ -132,7 +132,7 @@ class SyncControllerTest {
                 listOf(
                     "{".encodeToByteArray() to SyncOutcome.Failed,
                     SyncCodec.encode(payloadFrom("someone-else")) to SyncOutcome.Rejected,
-                    SyncCodec.encode(payloadFrom(PHONE.deviceId).copy(v = 2)) to SyncOutcome.TooNew,
+                    SyncCodec.encode(payloadFrom(PHONE.deviceId).copy(v = 3)) to SyncOutcome.TooNew,
                 )
             for ((incoming, outcome) in cases) {
                 assertNull(controller.serve(PHONE.deviceId, incoming))

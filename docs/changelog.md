@@ -19,6 +19,11 @@ and date.
 - Reminders: one notification at a to-do's suggested time, with Start. Settings → Today → Reminders
   turns them off. Android adds a "Reminders" notification channel.
 
+### Changed
+
+- Sync carries the Today list and day templates. Both devices need 2.0.0: an older one answers
+  "too new" and syncs nothing until it's updated (no data is lost).
+
 ## 1.2.0
 
 ### Added

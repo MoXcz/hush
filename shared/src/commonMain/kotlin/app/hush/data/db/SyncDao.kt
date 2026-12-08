@@ -8,6 +8,7 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import app.hush.sync.ActivityRecord
 import app.hush.sync.ActivityRuleRecord
+import app.hush.sync.AgendaItemRecord
 import app.hush.sync.AppKey
 import app.hush.sync.LocalActivity
 import app.hush.sync.LocalSyncState
@@ -18,6 +19,8 @@ import app.hush.sync.SessionRecord
 import app.hush.sync.SyncMerge
 import app.hush.sync.SyncPayload
 import app.hush.sync.TagRecord
+import app.hush.sync.TemplateItemRecord
+import app.hush.sync.TemplateRecord
 import kotlin.time.Instant
 
 @Dao
@@ -42,6 +45,30 @@ interface SyncDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertRules(rules: List<ActivityRuleEntity>)
+
+    @Query("SELECT * FROM agenda_item ORDER BY uid")
+    suspend fun agendaItems(): List<AgendaItemEntity>
+
+    @Query("SELECT * FROM template ORDER BY uid")
+    suspend fun templates(): List<TemplateEntity>
+
+    @Query("SELECT * FROM template_item ORDER BY uid")
+    suspend fun templateItems(): List<TemplateItemEntity>
+
+    @Query("SELECT day FROM day_copy ORDER BY day")
+    suspend fun copiedDays(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAgendaItems(items: List<AgendaItemEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTemplates(templates: List<TemplateEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTemplateItems(items: List<TemplateItemEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCopiedDays(days: List<DayCopyEntity>)
 
     @Insert
     suspend fun insertTag(tag: TagEntity): Long
@@ -100,6 +127,10 @@ interface SyncDao {
                 activities = activities().map { LocalActivity(it.id, it.toRecord()) },
                 appKeys = sessionApps().map { AppKey(it.sessionUid, it.packageName) }.toSet(),
                 rules = rules().map { it.toRecord() },
+                agendaItems = agendaItems().map { it.toRecord() },
+                templates = templates().map { it.toRecord() },
+                templateItems = templateItems().map { it.toRecord() },
+                copiedDays = copiedDays().toSet(),
             )
         val plan = SyncMerge.plan(local, remote, self, now)
         plan.tagInserts.forEach { insertTag(it.toEntity()) }
@@ -115,6 +146,10 @@ interface SyncDao {
         }
         if (plan.appInserts.isNotEmpty()) insertSessionApps(plan.appInserts.map { it.toEntity() })
         if (plan.ruleUpserts.isNotEmpty()) upsertRules(plan.ruleUpserts.map { it.toEntity() })
+        if (plan.agendaUpserts.isNotEmpty()) upsertAgendaItems(plan.agendaUpserts.map { it.toEntity() })
+        if (plan.templateUpserts.isNotEmpty()) upsertTemplates(plan.templateUpserts.map { it.toEntity() })
+        if (plan.templateItemUpserts.isNotEmpty()) upsertTemplateItems(plan.templateItemUpserts.map { it.toEntity() })
+        if (plan.dayInserts.isNotEmpty()) insertCopiedDays(plan.dayInserts.map { DayCopyEntity(it, now.toEpochMilliseconds()) })
         return plan.summary
     }
 
@@ -131,6 +166,10 @@ interface SyncDao {
             activities = activities.map { it.toRecord() },
             apps = sessionApps().map { it.toRecord() },
             activityRules = rules().map { it.toRecord() },
+            agendaItems = agendaItems().map { it.toRecord() },
+            templates = templates().map { it.toRecord() },
+            templateItems = templateItems().map { it.toRecord() },
+            copiedDays = copiedDays(),
         )
     }
 }
@@ -192,6 +231,7 @@ private fun SessionEntity.toRecord(
         tag = tagUid,
         activity = activityUid,
         focusedMillis = focusedMillis,
+        agendaItem = agendaItemUid,
     )
 
 private fun SessionRecord.toEntity(
@@ -209,4 +249,53 @@ private fun SessionRecord.toEntity(
         uid = uid,
         activityId = activityId,
         focusedMillis = focusedMillis,
+        agendaItemUid = agendaItem,
     )
+
+private fun AgendaItemEntity.toRecord(): AgendaItemRecord =
+    AgendaItemRecord(
+        uid,
+        day,
+        kind,
+        text,
+        targetMinutes,
+        remindAtMinute,
+        activityUid,
+        templateItemUid,
+        createdDay,
+        createdAtMillis,
+        doneAtMillis,
+        position,
+        deleted,
+        updatedAtMillis,
+        updatedBy,
+    )
+
+private fun AgendaItemRecord.toEntity(): AgendaItemEntity =
+    AgendaItemEntity(
+        uid,
+        day,
+        kind,
+        text,
+        targetMinutes,
+        remindAt,
+        activity,
+        templateItem,
+        createdDay,
+        createdAt,
+        doneAt,
+        position,
+        deleted,
+        updatedAt,
+        updatedBy,
+    )
+
+private fun TemplateEntity.toRecord(): TemplateRecord = TemplateRecord(uid, name, weekdays, position, deleted, updatedAtMillis, updatedBy)
+
+private fun TemplateRecord.toEntity(): TemplateEntity = TemplateEntity(uid, name, weekdays, position, deleted, updatedAt, updatedBy)
+
+private fun TemplateItemEntity.toRecord(): TemplateItemRecord =
+    TemplateItemRecord(uid, templateUid, text, targetMinutes, remindAtMinute, activityUid, position, deleted, updatedAtMillis, updatedBy)
+
+private fun TemplateItemRecord.toEntity(): TemplateItemEntity =
+    TemplateItemEntity(uid, template, text, targetMinutes, remindAt, activity, position, deleted, updatedAt, updatedBy)

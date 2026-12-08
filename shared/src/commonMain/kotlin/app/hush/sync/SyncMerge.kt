@@ -6,8 +6,13 @@ import app.hush.history.SessionOutcome
 import app.hush.history.SessionType
 import app.hush.settings.ui.TimerSetting
 import app.hush.tags.TAG_NAME_MAX_LENGTH
+import app.hush.today.AGENDA_TEXT_MAX_LENGTH
+import app.hush.today.AgendaKind
+import app.hush.today.TARGET_MINUTES_RANGE
+import app.hush.today.TEMPLATE_NAME_MAX_LENGTH
 import app.hush.usage.APP_LABEL_MAX_LENGTH
 import app.hush.usage.PACKAGE_NAME_MAX_LENGTH
+import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 /** A tag in this database: its local row id (never changes) and its synced fields. */
@@ -36,6 +41,10 @@ data class LocalSyncState(
     val activities: List<LocalActivity> = emptyList(),
     val appKeys: Set<AppKey> = emptySet(),
     val rules: List<ActivityRuleRecord> = emptyList(),
+    val agendaItems: List<AgendaItemRecord> = emptyList(),
+    val templates: List<TemplateRecord> = emptyList(),
+    val templateItems: List<TemplateItemRecord> = emptyList(),
+    val copiedDays: Set<String> = emptySet(),
 )
 
 // Apply in order (tags and activities, sessions, then apps) so every reference is already stored.
@@ -51,6 +60,11 @@ data class MergePlan(
     val appInserts: List<SessionAppRecord> = emptyList(),
     /** New or newer rules, written over any row with the same app. */
     val ruleUpserts: List<ActivityRuleRecord> = emptyList(),
+    /** New or newer rows, written over any row with the same uid. */
+    val agendaUpserts: List<AgendaItemRecord> = emptyList(),
+    val templateUpserts: List<TemplateRecord> = emptyList(),
+    val templateItemUpserts: List<TemplateItemRecord> = emptyList(),
+    val dayInserts: List<String> = emptyList(),
 ) {
     val summary: MergeSummary
         get() =
@@ -61,6 +75,8 @@ data class MergePlan(
                 activitiesChanged = activityInserts.size + activityUpdates.size,
                 appsAdded = appInserts.size,
                 rulesChanged = ruleUpserts.size,
+                agendaChanged = agendaUpserts.size,
+                templatesChanged = templateUpserts.size + templateItemUpserts.size,
             )
 }
 
@@ -71,9 +87,14 @@ data class MergeSummary(
     val activitiesChanged: Int = 0,
     val appsAdded: Int = 0,
     val rulesChanged: Int = 0,
+    val agendaChanged: Int = 0,
+    val templatesChanged: Int = 0,
 )
 
-/** Sessions and app rows are a union; tags, activities and rules are last-writer-wins by `(updatedAt, updatedBy)`. */
+/**
+ * Sessions, app rows and filled days are a union; tags, activities, rules, to-dos and templates are
+ * last-writer-wins by `(updatedAt, updatedBy)`.
+ */
 object SyncMerge {
     const val MAX_PLANNED_MINUTES = 1440
 
@@ -95,10 +116,16 @@ object SyncMerge {
         val validActivities = remote.activities.filter { it.isValid() }
         val validApps = remote.apps.filter { it.isValid() }
         val validRules = remote.activityRules.filter { it.isValid() }
+        val validAgenda = remote.agendaItems.filter { it.isValid() }
+        val validTemplates = remote.templates.filter { it.isValid() }
+        val validTemplateItems = remote.templateItems.filter { it.isValid() }
+        val validDays = remote.copiedDays.filter { it.isDay() }
         val dropped =
             (remote.tags.size - validTags.size) + (remote.sessions.size - validSessions.size) +
                 (remote.activities.size - validActivities.size) + (remote.apps.size - validApps.size) +
-                (remote.activityRules.size - validRules.size)
+                (remote.activityRules.size - validRules.size) + (remote.agendaItems.size - validAgenda.size) +
+                (remote.templates.size - validTemplates.size) + (remote.templateItems.size - validTemplateItems.size) +
+                (remote.copiedDays.size - validDays.size)
 
         val localByUid = local.tags.associateBy { it.record.uid }
         val inserts = linkedMapOf<String, TagRecord>()
@@ -170,12 +197,88 @@ object SyncMerge {
             activityUpdates = activityUpdates.values.toList(),
             appInserts = apps,
             ruleUpserts = rules,
+            agendaUpserts = newer(local.agendaItems, validAgenda, { it.uid }, agendaOrder),
+            templateUpserts = newer(local.templates, validTemplates, { it.uid }, templateOrder),
+            templateItemUpserts = newer(local.templateItems, validTemplateItems, { it.uid }, templateItemOrder),
+            dayInserts = validDays.distinct().filter { it !in local.copiedDays },
         )
+    }
+
+    // Records the remote has newer than here, one per key.
+    private fun <T> newer(
+        local: List<T>,
+        remote: List<T>,
+        key: (T) -> String,
+        order: Comparator<T>,
+    ): List<T> {
+        val here = local.associateBy(key)
+        return remote
+            .groupBy(key)
+            .values
+            .map { same -> same.maxWith(order) }
+            .filter { incoming -> here[key(incoming)]?.let { order.compare(incoming, it) > 0 } ?: true }
     }
 
     private val stampOrder = compareBy<TagRecord>({ it.updatedAt }, { it.updatedBy })
     private val activityStampOrder = compareBy<ActivityRecord>({ it.updatedAt }, { it.updatedBy })
     private val ruleStampOrder = compareBy<ActivityRuleRecord>({ it.updatedAt }, { it.updatedBy })
+
+    // Template copies made on both devices share a uid and the stamp (0, ""), so a last tie-break on
+    // the content lets both sides keep the same one if the templates differed.
+    private val agendaOrder = compareBy<AgendaItemRecord>({ it.updatedAt }, { it.updatedBy }, { it.toString() })
+    private val templateOrder = compareBy<TemplateRecord>({ it.updatedAt }, { it.updatedBy }, { it.toString() })
+    private val templateItemOrder = compareBy<TemplateItemRecord>({ it.updatedAt }, { it.updatedBy }, { it.toString() })
+
+    private const val MAX_POSITION = 100_000
+    private val MINUTE_OF_DAY = 0 until 24 * 60
+
+    private fun String.isDay(): Boolean =
+        length == 10 &&
+            try {
+                LocalDate.parse(this)
+                true
+            } catch (_: IllegalArgumentException) {
+                false
+            }
+
+    private fun AgendaItemRecord.isValid(): Boolean =
+        uid.isNotBlank() &&
+            uid.length <= MAX_ID_LENGTH &&
+            day.isDay() &&
+            createdDay.isDay() &&
+            createdAt >= 0 &&
+            (doneAt ?: 0) >= 0 &&
+            AgendaKind.entries.any { it.name == kind } &&
+            text.isNotBlank() &&
+            text.length <= AGENDA_TEXT_MAX_LENGTH &&
+            (targetMinutes == null || targetMinutes in TARGET_MINUTES_RANGE) &&
+            (remindAt == null || remindAt in MINUTE_OF_DAY) &&
+            (activity?.length ?: 0) <= MAX_ID_LENGTH &&
+            (templateItem?.length ?: 0) <= MAX_ID_LENGTH &&
+            position in 0..MAX_POSITION &&
+            updatedBy.length <= MAX_ID_LENGTH
+
+    private fun TemplateRecord.isValid(): Boolean =
+        uid.isNotBlank() &&
+            uid.length <= MAX_ID_LENGTH &&
+            name.isNotBlank() &&
+            name.length <= TEMPLATE_NAME_MAX_LENGTH &&
+            weekdays in 0..0b1111111 &&
+            position in 0..MAX_POSITION &&
+            updatedBy.length <= MAX_ID_LENGTH
+
+    private fun TemplateItemRecord.isValid(): Boolean =
+        uid.isNotBlank() &&
+            uid.length <= MAX_ID_LENGTH &&
+            template.isNotBlank() &&
+            template.length <= MAX_ID_LENGTH &&
+            text.isNotBlank() &&
+            text.length <= AGENDA_TEXT_MAX_LENGTH &&
+            (targetMinutes == null || targetMinutes in TARGET_MINUTES_RANGE) &&
+            (remindAt == null || remindAt in MINUTE_OF_DAY) &&
+            (activity?.length ?: 0) <= MAX_ID_LENGTH &&
+            position in 0..MAX_POSITION &&
+            updatedBy.length <= MAX_ID_LENGTH
 
     private fun ActivityRuleRecord.isValid(): Boolean =
         app.isNotBlank() &&
@@ -222,6 +325,7 @@ object SyncMerge {
             (profile?.length ?: 0) <= MAX_ID_LENGTH &&
             (tag?.length ?: 0) <= MAX_ID_LENGTH &&
             (activity?.length ?: 0) <= MAX_ID_LENGTH &&
+            (agendaItem?.length ?: 0) <= MAX_ID_LENGTH &&
             SessionType.entries.any { it.name == type } &&
             SessionOutcome.entries.any { it.name == outcome } &&
             plannedMinutes in 1..MAX_PLANNED_MINUTES &&

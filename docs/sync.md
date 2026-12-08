@@ -1,7 +1,8 @@
 # Sync on your network
 
-The desktop app syncs history, tags, activities and sorting rules with a paired phone, directly over
-the local network. Nothing goes through the internet.
+The desktop app syncs history, tags, activities, sorting rules, the Today list and day templates with
+a paired phone, directly over the local network. Nothing goes through the internet. Both devices
+need Hush 2.0.0 or later: an older one answers "too new" and syncs nothing until it's updated.
 
 ## What the computer needs
 
@@ -34,6 +35,9 @@ sudo firewall-cmd --reload
 After that the phone syncs whenever you open Hush (at most once a minute) and about every hour in
 the background while it's on unmetered Wi-Fi; the computer only needs Hush open. **Unpair** forgets
 the other device on this device only; pairing again replaces the old pairing.
+
+To-dos and templates follow the last edit. If both devices fill the same day from different
+versions of a template before they sync, one version wins for each to-do.
 
 ## When it doesn't connect
 

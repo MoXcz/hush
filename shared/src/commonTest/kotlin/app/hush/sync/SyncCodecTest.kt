@@ -23,9 +23,9 @@ class SyncCodecTest {
 
     @Test
     fun `a payload from a newer version is too new`() {
-        val newer = SyncCodec.encode(payload).decodeToString().replaceFirst("\"v\":1", "\"v\":2")
+        val newer = SyncCodec.encode(payload).decodeToString().replaceFirst("\"v\":2", "\"v\":3")
         assertEquals(DecodeResult.TooNew, SyncCodec.decode(newer.encodeToByteArray()))
-        assertEquals(DecodeResult.TooNew, SyncCodec.decode("""{"v":2,"something":"else"}""".encodeToByteArray()))
+        assertEquals(DecodeResult.TooNew, SyncCodec.decode("""{"v":3,"something":"else"}""".encodeToByteArray()))
     }
 
     @Test
@@ -65,9 +65,14 @@ class SyncCodecTest {
     }
 
     @Test
-    fun `activities, apps and rules keep the payload at version 1`() {
-        assertEquals(1, payload.v)
-        assertTrue(SyncCodec.encode(payload).decodeToString().startsWith("{\"v\":1,"))
+    fun `the Today list makes the payload version 2, and a version 1 payload is still read`() {
+        assertEquals(2, payload.v)
+        assertTrue(SyncCodec.encode(payload).decodeToString().startsWith("{\"v\":2,"))
+        val old = SyncCodec.decode("""{"v":1,"device":"x","tags":[],"sessions":[]}""".encodeToByteArray())
+        val decoded = (old as DecodeResult.Ok).payload
+        assertEquals(1, decoded.v)
+        assertEquals(emptyList(), decoded.agendaItems)
+        assertEquals(emptyList(), decoded.copiedDays)
     }
 
     @Test

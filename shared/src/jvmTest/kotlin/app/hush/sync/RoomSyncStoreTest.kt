@@ -17,11 +17,19 @@ import app.hush.tags.RoomTagRepository
 import app.hush.tags.TagColor
 import app.hush.tags.TagId
 import app.hush.timer.TimerDurations
+import app.hush.today.AgendaDraft
+import app.hush.today.AgendaKind
+import app.hush.today.RoomAgendaRepository
+import app.hush.today.RoomTemplateRepository
+import app.hush.today.TemplateItemDraft
 import app.hush.usage.AppTime
 import app.hush.usage.RoomAppUsageRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -35,9 +43,10 @@ import kotlin.time.Instant
 
 class RoomSyncStoreTest {
     private val start = Instant.parse("2026-11-05T09:00:00Z")
+    private var now = start
     private val clock =
         object : Clock {
-            override fun now(): Instant = start
+            override fun now(): Instant = now
         }
     private val phone = TestDevice("phone")
     private val desktop = TestDevice("desktop")
@@ -63,6 +72,8 @@ class RoomSyncStoreTest {
         val activities = RoomActivityRepository(database.activityDao(), clock, identity)
         val apps = RoomAppUsageRepository(database.sessionAppDao())
         val rules = RoomActivityRuleRepository(database.activityRuleDao(), clock, identity)
+        val agenda = RoomAgendaRepository(database.agendaDao(), clock, identity)
+        val templates = RoomTemplateRepository(database.templateDao(), clock, identity)
 
         suspend fun syncFrom(other: TestDevice) = store.apply(other.store.export(other.id), id, start)
     }
@@ -281,5 +292,96 @@ class RoomSyncStoreTest {
                     .map { it.appKey },
             )
             assertEquals(phone.store.export(phone.id).activityRules, desktop.store.export(desktop.id).activityRules)
+        }
+
+    private val monday = LocalDate(2026, 12, 7)
+
+    @Test
+    fun `both devices filling the same day from synced templates end with one row per to-do`() =
+        runBlocking {
+            val template = phone.templates.addTemplate("Weekdays", setOf(DayOfWeek.MONDAY))
+            phone.templates.addItem(template, TemplateItemDraft("Aprender Alemán", 30))
+            phone.templates.addItem(template, TemplateItemDraft("Boot.dev", 30))
+            desktop.syncFrom(phone)
+
+            phone.agenda.rollover(monday)
+            desktop.agenda.rollover(monday)
+            phone.syncFrom(desktop)
+            desktop.syncFrom(phone)
+
+            val phoneDay = phone.agenda.day(monday).first()
+            assertEquals(listOf("Aprender Alemán", "Boot.dev"), phoneDay.map { it.text })
+            assertEquals(phoneDay, desktop.agenda.day(monday).first())
+            assertEquals(phone.store.export("x").agendaItems, desktop.store.export("x").agendaItems)
+            assertEquals(listOf("2026-12-07"), desktop.store.export("x").copiedDays)
+        }
+
+    @Test
+    fun `a copy deleted on one device stays deleted after the other one fills the day`() =
+        runBlocking {
+            val template = phone.templates.addTemplate("Weekdays", setOf(DayOfWeek.MONDAY))
+            phone.templates.addItem(template, TemplateItemDraft("Boot.dev", 30))
+            desktop.syncFrom(phone)
+            phone.agenda.rollover(monday)
+            phone.agenda.delete(
+                phone.agenda
+                    .day(monday)
+                    .first()
+                    .single()
+                    .uid,
+            )
+
+            desktop.agenda.rollover(monday)
+            desktop.syncFrom(phone)
+            phone.syncFrom(desktop)
+            assertTrue(
+                desktop.agenda
+                    .day(monday)
+                    .first()
+                    .isEmpty(),
+            )
+            assertTrue(
+                phone.agenda
+                    .day(monday)
+                    .first()
+                    .isEmpty(),
+            )
+            desktop.agenda.rollover(monday)
+            assertTrue(
+                desktop.agenda
+                    .day(monday)
+                    .first()
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `to-dos, notes, ticks and a session's to-do travel both ways`() =
+        runBlocking {
+            val todo = phone.agenda.add(monday, AgendaDraft(AgendaKind.Todo, "Llamar al banco", remindAt = LocalTime(10, 0)))
+            desktop.agenda.add(monday, AgendaDraft(AgendaKind.Note, "Dormí mal"))
+            phone.sessions.recordWork(null, null, 25, start, start + 25.minutes, SessionOutcome.Completed, agendaItemUid = todo)
+            desktop.syncFrom(phone)
+            now = start + 1.minutes
+            desktop.agenda.setDone(todo, true)
+            phone.syncFrom(desktop)
+
+            assertEquals(
+                setOf("Llamar al banco", "Dormí mal"),
+                phone.agenda
+                    .day(monday)
+                    .first()
+                    .map { it.text }
+                    .toSet(),
+            )
+            assertTrue(phone.agenda.item(todo)?.done == true)
+            assertEquals(
+                todo,
+                desktop.store
+                    .export("x")
+                    .sessions
+                    .single()
+                    .agendaItem,
+            )
         }
 }
