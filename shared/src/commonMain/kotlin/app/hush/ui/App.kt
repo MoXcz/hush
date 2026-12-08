@@ -11,6 +11,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -145,152 +146,181 @@ fun App(
     onTimerOpened: () -> Unit = {},
 ) {
     HushTheme {
-        val backStack = rememberNavBackStack(navConfig, Route.Timer)
-        LaunchedEffect(openPanic) {
-            if (!openPanic) return@LaunchedEffect
-            backStack.retainAll { it == Route.Timer }
-            backStack.add(Route.Path)
-            backStack.add(Route.Grounding)
-            onPanicOpened()
+        BoxWithConstraints(modifier) {
+            AppContent(wide = maxWidth >= WIDE_LAYOUT, openPanic, onPanicOpened, openTimer, onTimerOpened)
         }
-        LaunchedEffect(openTimer) {
-            if (!openTimer) return@LaunchedEffect
-            backStack.selectTopLevel(Route.Timer)
-            onTimerOpened()
-        }
-        // Sub-screens (e.g. onboarding) keep their tab highlighted.
-        val currentTab = backStack.lastOrNull { key -> topLevelDestinations.any { it.route == key } }
-        val dimClock = backStack.lastOrNull() == Route.DimClock
-        val motionScheme = MaterialTheme.motionScheme
-        Scaffold(
-            modifier = modifier,
-            bottomBar = {
-                // Outside NavDisplay, so page transitions never move or resize it (as Tomato does).
-                AnimatedVisibility(
-                    visible = !dimClock,
-                    enter = slideInVertically(motionScheme.slowSpatialSpec()) { it },
-                    exit = slideOutVertically(motionScheme.slowSpatialSpec()) { it },
-                ) {
-                    BottomToolbar(currentTab = currentTab, onSelect = backStack::selectTopLevel)
-                }
-            },
-        ) { padding ->
-            // The navigation host fills the window and never resizes; each screen pads itself for the
-            // bar, so hiding the bar for the dim clock can't shift the shared ring mid-transition.
-            val screen = Modifier.padding(bottom = padding.calculateBottomPadding())
-            SharedTransitionLayout {
-                CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-                    val fade = fadeIn(motionScheme.defaultEffectsSpec()) togetherWith fadeOut(motionScheme.defaultEffectsSpec())
-                    NavDisplay(
-                        backStack = backStack,
-                        onBack = { backStack.removeLastOrNull() },
-                        transitionSpec = { fade },
-                        popTransitionSpec = { fade },
-                        predictivePopTransitionSpec = { fade },
-                        entryDecorators =
-                            listOf(
-                                rememberSaveableStateHolderNavEntryDecorator(),
-                                rememberViewModelStoreNavEntryDecorator(),
-                            ),
-                        entryProvider =
-                            entryProvider {
-                                entry<Route.Timer> {
+    }
+}
+
+private val WIDE_LAYOUT = 840.dp
+
+@Composable
+private fun AppContent(
+    wide: Boolean,
+    openPanic: Boolean,
+    onPanicOpened: () -> Unit,
+    openTimer: Boolean,
+    onTimerOpened: () -> Unit,
+) {
+    val backStack = rememberNavBackStack(navConfig, Route.Timer)
+    val tabs = if (wide) topLevelDestinations.filter { it.route != Route.Today } else topLevelDestinations
+    LaunchedEffect(wide) {
+        if (wide && Route.Today in backStack) backStack.selectTopLevel(Route.Timer)
+    }
+    LaunchedEffect(openPanic) {
+        if (!openPanic) return@LaunchedEffect
+        backStack.retainAll { it == Route.Timer }
+        backStack.add(Route.Path)
+        backStack.add(Route.Grounding)
+        onPanicOpened()
+    }
+    LaunchedEffect(openTimer) {
+        if (!openTimer) return@LaunchedEffect
+        backStack.selectTopLevel(Route.Timer)
+        onTimerOpened()
+    }
+    // Sub-screens (e.g. onboarding) keep their tab highlighted.
+    val currentTab = backStack.lastOrNull { key -> tabs.any { it.route == key } }
+    val dimClock = backStack.lastOrNull() == Route.DimClock
+    val motionScheme = MaterialTheme.motionScheme
+    Scaffold(
+        bottomBar = {
+            // Outside NavDisplay, so page transitions never move or resize it (as Tomato does).
+            AnimatedVisibility(
+                visible = !dimClock,
+                enter = slideInVertically(motionScheme.slowSpatialSpec()) { it },
+                exit = slideOutVertically(motionScheme.slowSpatialSpec()) { it },
+            ) {
+                BottomToolbar(tabs = tabs, currentTab = currentTab, onSelect = backStack::selectTopLevel)
+            }
+        },
+    ) { padding ->
+        // The navigation host fills the window and never resizes; each screen pads itself for the
+        // bar, so hiding the bar for the dim clock can't shift the shared ring mid-transition.
+        val screen = Modifier.padding(bottom = padding.calculateBottomPadding())
+        SharedTransitionLayout {
+            CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                val fade = fadeIn(motionScheme.defaultEffectsSpec()) togetherWith fadeOut(motionScheme.defaultEffectsSpec())
+                NavDisplay(
+                    backStack = backStack,
+                    onBack = { backStack.removeLastOrNull() },
+                    transitionSpec = { fade },
+                    popTransitionSpec = { fade },
+                    predictivePopTransitionSpec = { fade },
+                    entryDecorators =
+                        listOf(
+                            rememberSaveableStateHolderNavEntryDecorator(),
+                            rememberViewModelStoreNavEntryDecorator(),
+                        ),
+                    entryProvider =
+                        entryProvider {
+                            entry<Route.Timer> {
+                                val timer = @Composable { timerModifier: Modifier ->
                                     TimerRoute(
-                                        modifier = screen,
+                                        modifier = timerModifier,
                                         onOpenDimClock = { if (!dimClock) backStack.add(Route.DimClock) },
                                         onOpenSetup = { backStack.add(Route.Onboarding) },
                                     )
                                 }
-                                entry<Route.DimClock> {
-                                    DimClockRoute(onExit = { if (backStack.lastOrNull() == Route.DimClock) backStack.removeLastOrNull() })
+                                if (wide) {
+                                    Row(screen) {
+                                        timer(Modifier.weight(1f))
+                                        // The timer is already in view; ▶ only has to pick and start.
+                                        TodayRoute(modifier = Modifier.weight(1f), onOpenTimer = {})
+                                    }
+                                } else {
+                                    timer(screen)
                                 }
-                                entry<Route.Today> {
-                                    TodayRoute(
-                                        modifier = screen,
-                                        onOpenTimer = { backStack.selectTopLevel(Route.Timer) },
-                                    )
-                                }
-                                entry<Route.Templates> {
-                                    TemplatesRoute(
-                                        modifier = screen,
-                                        onBack = { if (backStack.lastOrNull() == Route.Templates) backStack.removeLastOrNull() },
-                                    )
-                                }
-                                entry<Route.Path> {
-                                    PathRoute(
-                                        modifier = screen,
-                                        onOpenPanic = { if (backStack.lastOrNull() == Route.Path) backStack.add(Route.Grounding) },
-                                        onOpenStats = { if (backStack.lastOrNull() == Route.Path) backStack.add(Route.Stats) },
-                                        onOpenSetup = { backStack.add(Route.Onboarding) },
-                                    )
-                                }
-                                entry<Route.Grounding> {
-                                    GroundingRoute(
-                                        modifier = screen,
-                                        onClose = { if (backStack.lastOrNull() == Route.Grounding) backStack.removeLastOrNull() },
-                                    )
-                                }
-                                entry<Route.Stats> {
-                                    StatsRoute(
-                                        modifier = screen,
-                                        onBack = { if (backStack.lastOrNull() == Route.Stats) backStack.removeLastOrNull() },
-                                    )
-                                }
-                                entry<Route.Settings> {
-                                    SettingsRoute(
-                                        modifier = screen,
-                                        onOpenList = { backStack.add(Route.BlockList(it.value)) },
-                                        onOpenSync = { if (backStack.lastOrNull() == Route.Settings) backStack.add(Route.Sync) },
-                                        onOpenAbout = { if (backStack.lastOrNull() == Route.Settings) backStack.add(Route.About) },
-                                        onOpenTemplates = { if (backStack.lastOrNull() == Route.Settings) backStack.add(Route.Templates) },
-                                    )
-                                }
-                                entry<Route.About> {
-                                    AboutScreen(
-                                        title = stringResource(Res.string.settings_about),
-                                        name = stringResource(Res.string.app_name),
-                                        version = stringResource(Res.string.about_version, koinInject<AppInfo>().version),
-                                        licence = stringResource(Res.string.about_licence),
-                                        credits = stringResource(Res.string.about_credits),
-                                        links =
-                                            listOf(
-                                                AboutLink(stringResource(Res.string.about_source), AppLinks.SOURCE),
-                                                AboutLink(stringResource(Res.string.about_tomato), AppLinks.TOMATO),
-                                                AboutLink(stringResource(Res.string.about_curbox), AppLinks.CURBOX),
-                                            ),
-                                        modifier = screen,
-                                        onBack = { if (backStack.lastOrNull() == Route.About) backStack.removeLastOrNull() },
-                                    )
-                                }
-                                entry<Route.Sync> {
-                                    SyncRoute(
-                                        modifier = screen,
-                                        onBack = { if (backStack.lastOrNull() == Route.Sync) backStack.removeLastOrNull() },
-                                    )
-                                }
-                                entry<Route.Onboarding> {
-                                    OnboardingRoute(
-                                        modifier = screen,
-                                        onOpenList = {
-                                            if (backStack.lastOrNull() ==
-                                                Route.Onboarding
-                                            ) {
-                                                backStack.add(Route.BlockList(it.value))
-                                            }
-                                        },
-                                        onDone = { if (backStack.lastOrNull() == Route.Onboarding) backStack.removeLastOrNull() },
-                                    )
-                                }
-                                entry<Route.BlockList> { key ->
-                                    BlockListRoute(
-                                        id = ProfileId(key.id),
-                                        modifier = screen,
-                                        onBack = { if (backStack.lastOrNull() == key) backStack.removeLastOrNull() },
-                                    )
-                                }
-                            },
-                    )
-                }
+                            }
+                            entry<Route.DimClock> {
+                                DimClockRoute(onExit = { if (backStack.lastOrNull() == Route.DimClock) backStack.removeLastOrNull() })
+                            }
+                            entry<Route.Today> {
+                                TodayRoute(
+                                    modifier = screen,
+                                    onOpenTimer = { backStack.selectTopLevel(Route.Timer) },
+                                )
+                            }
+                            entry<Route.Templates> {
+                                TemplatesRoute(
+                                    modifier = screen,
+                                    onBack = { if (backStack.lastOrNull() == Route.Templates) backStack.removeLastOrNull() },
+                                )
+                            }
+                            entry<Route.Path> {
+                                PathRoute(
+                                    modifier = screen,
+                                    onOpenPanic = { if (backStack.lastOrNull() == Route.Path) backStack.add(Route.Grounding) },
+                                    onOpenStats = { if (backStack.lastOrNull() == Route.Path) backStack.add(Route.Stats) },
+                                    onOpenSetup = { backStack.add(Route.Onboarding) },
+                                )
+                            }
+                            entry<Route.Grounding> {
+                                GroundingRoute(
+                                    modifier = screen,
+                                    onClose = { if (backStack.lastOrNull() == Route.Grounding) backStack.removeLastOrNull() },
+                                )
+                            }
+                            entry<Route.Stats> {
+                                StatsRoute(
+                                    modifier = screen,
+                                    onBack = { if (backStack.lastOrNull() == Route.Stats) backStack.removeLastOrNull() },
+                                )
+                            }
+                            entry<Route.Settings> {
+                                SettingsRoute(
+                                    modifier = screen,
+                                    onOpenList = { backStack.add(Route.BlockList(it.value)) },
+                                    onOpenSync = { if (backStack.lastOrNull() == Route.Settings) backStack.add(Route.Sync) },
+                                    onOpenAbout = { if (backStack.lastOrNull() == Route.Settings) backStack.add(Route.About) },
+                                    onOpenTemplates = { if (backStack.lastOrNull() == Route.Settings) backStack.add(Route.Templates) },
+                                )
+                            }
+                            entry<Route.About> {
+                                AboutScreen(
+                                    title = stringResource(Res.string.settings_about),
+                                    name = stringResource(Res.string.app_name),
+                                    version = stringResource(Res.string.about_version, koinInject<AppInfo>().version),
+                                    licence = stringResource(Res.string.about_licence),
+                                    credits = stringResource(Res.string.about_credits),
+                                    links =
+                                        listOf(
+                                            AboutLink(stringResource(Res.string.about_source), AppLinks.SOURCE),
+                                            AboutLink(stringResource(Res.string.about_tomato), AppLinks.TOMATO),
+                                            AboutLink(stringResource(Res.string.about_curbox), AppLinks.CURBOX),
+                                        ),
+                                    modifier = screen,
+                                    onBack = { if (backStack.lastOrNull() == Route.About) backStack.removeLastOrNull() },
+                                )
+                            }
+                            entry<Route.Sync> {
+                                SyncRoute(
+                                    modifier = screen,
+                                    onBack = { if (backStack.lastOrNull() == Route.Sync) backStack.removeLastOrNull() },
+                                )
+                            }
+                            entry<Route.Onboarding> {
+                                OnboardingRoute(
+                                    modifier = screen,
+                                    onOpenList = {
+                                        if (backStack.lastOrNull() ==
+                                            Route.Onboarding
+                                        ) {
+                                            backStack.add(Route.BlockList(it.value))
+                                        }
+                                    },
+                                    onDone = { if (backStack.lastOrNull() == Route.Onboarding) backStack.removeLastOrNull() },
+                                )
+                            }
+                            entry<Route.BlockList> { key ->
+                                BlockListRoute(
+                                    id = ProfileId(key.id),
+                                    modifier = screen,
+                                    onBack = { if (backStack.lastOrNull() == key) backStack.removeLastOrNull() },
+                                )
+                            }
+                        },
+                )
             }
         }
     }
@@ -305,6 +335,7 @@ private fun NavBackStack<NavKey>.selectTopLevel(route: Route) {
 
 @Composable
 private fun BottomToolbar(
+    tabs: List<TopLevelDestination>,
     currentTab: NavKey?,
     onSelect: (Route) -> Unit,
     modifier: Modifier = Modifier,
@@ -327,7 +358,7 @@ private fun BottomToolbar(
                     .padding(vertical = FloatingToolbarDefaults.ScreenOffset)
                     .zIndex(1f),
         ) {
-            topLevelDestinations.forEach { destination ->
+            tabs.forEach { destination ->
                 val selected = currentTab == destination.route
                 val label = stringResource(destination.label)
                 ToggleButton(

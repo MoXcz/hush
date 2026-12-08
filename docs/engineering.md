@@ -200,6 +200,8 @@ accepted under friction over walls.
   toolbar sits outside `NavDisplay` and never moves on a page change; the navigation host is never
   padded (each route gets the bar padding), so hiding the bar for the dim clock doesn't resize pages.
   Use the theme's `motionScheme` specs; never hard-code durations.
+- **Wide windows** (840 dp and up, e.g. a widened desktop window): the Timer entry shows the timer
+  and Today side by side and Today leaves the toolbar; narrower windows keep the four tabs.
 - Grouped lists are segmented rows (`SegmentedListItem` with `segmentedShapes`); acknowledged
   messages use `AnimatedNotice`.
 - **Shared with Fit** (https://github.com/MoXcz/fit): `ui/SettingsRows.kt` (section title, switch,

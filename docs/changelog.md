@@ -18,6 +18,7 @@ and date.
 - The timer has a to-do chip; a work phase counts towards its to-do's target.
 - Journal (Android): Settings → Today → Journal folder writes one Markdown file per day
   (`YYYY-MM-DD.md`) into a folder you pick, for Obsidian or any notes app.
+- In a wide window (a widened desktop window, a tablet) the timer and Today sit side by side.
 - Reminders: one notification at a to-do's suggested time, with Start. Settings → Today → Reminders
   turns them off. Android adds a "Reminders" notification channel.
 
