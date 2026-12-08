@@ -14,6 +14,8 @@ data class Activity(
     val name: String,
     /** Hidden from choosing and editing, but kept so past sessions keep their name. */
     val deleted: Boolean = false,
+    /** Stable across devices; to-dos refer to their activity by it. */
+    val uid: String = "",
 )
 
 const val ACTIVITY_NAME_MAX_LENGTH = 24

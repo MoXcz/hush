@@ -30,6 +30,7 @@ import app.hush.tags.TagId
 import app.hush.tags.defaultTags
 import app.hush.timer.TestClock
 import app.hush.timer.TimerDurations
+import app.hush.today.FakeTemplateRepository
 import app.hush.usage.FakeAppUsageReader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -99,6 +100,7 @@ class SettingsViewModelTest {
             setup,
             sync,
             clock,
+            FakeTemplateRepository(),
             features,
         ).also { vm -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} } }
     }

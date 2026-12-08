@@ -20,6 +20,10 @@ class FakeSettingsRepository(
         settings.update { it.copy(selectedActivityId = id) }
     }
 
+    override suspend fun setSelectedAgendaItem(uid: String?) {
+        settings.update { it.copy(selectedAgendaItemUid = uid) }
+    }
+
     override suspend fun setDimClockShowWhenLocked(enabled: Boolean) {
         settings.update { it.copy(dimClockShowWhenLocked = enabled) }
     }

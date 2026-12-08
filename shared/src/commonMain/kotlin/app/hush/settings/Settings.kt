@@ -11,6 +11,8 @@ data class Settings(
     val selectedTagId: TagId? = null,
     /** What the next work phases are spent doing; kept until the user picks another or none. */
     val selectedActivityId: ActivityId? = null,
+    /** The to-do the next work phase is spent on (its uid); only counts while it's an open to-do of today. */
+    val selectedAgendaItemUid: String? = null,
     /** Keep the dim clock visible above the lock screen. */
     val dimClockShowWhenLocked: Boolean = false,
     /** A work phase that reaches its end keeps counting up until Finish. Breaks and detox levels still end. */

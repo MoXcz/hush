@@ -66,6 +66,7 @@ import app.hush.resources.about_source
 import app.hush.resources.about_tomato
 import app.hush.resources.about_version
 import app.hush.resources.app_name
+import app.hush.resources.ic_checklist
 import app.hush.resources.ic_path
 import app.hush.resources.ic_settings
 import app.hush.resources.ic_settings_filled
@@ -75,12 +76,15 @@ import app.hush.resources.path_title
 import app.hush.resources.settings_about
 import app.hush.resources.settings_title
 import app.hush.resources.timer_title
+import app.hush.resources.today_title
 import app.hush.settings.ui.SettingsRoute
 import app.hush.settings.ui.onboarding.OnboardingRoute
 import app.hush.stats.ui.StatsRoute
 import app.hush.sync.ui.SyncRoute
 import app.hush.timer.ui.TimerRoute
 import app.hush.timer.ui.dimclock.DimClockRoute
+import app.hush.today.ui.TemplatesRoute
+import app.hush.today.ui.TodayRoute
 import app.hush.ui.navigation.Route
 import app.hush.ui.theme.HushTheme
 import kotlinx.serialization.modules.SerializersModule
@@ -101,6 +105,7 @@ private data class TopLevelDestination(
 private val topLevelDestinations =
     listOf(
         TopLevelDestination(Route.Timer, Res.drawable.ic_timer, Res.drawable.ic_timer_filled, Res.string.timer_title),
+        TopLevelDestination(Route.Today, Res.drawable.ic_checklist, Res.drawable.ic_checklist, Res.string.today_title),
         TopLevelDestination(Route.Path, Res.drawable.ic_path, Res.drawable.ic_path, Res.string.path_title),
         TopLevelDestination(Route.Settings, Res.drawable.ic_settings, Res.drawable.ic_settings_filled, Res.string.settings_title),
     )
@@ -113,6 +118,8 @@ private val navConfig =
                 polymorphic(NavKey::class) {
                     subclass(Route.Timer::class, Route.Timer.serializer())
                     subclass(Route.DimClock::class, Route.DimClock.serializer())
+                    subclass(Route.Today::class, Route.Today.serializer())
+                    subclass(Route.Templates::class, Route.Templates.serializer())
                     subclass(Route.Path::class, Route.Path.serializer())
                     subclass(Route.Grounding::class, Route.Grounding.serializer())
                     subclass(Route.Stats::class, Route.Stats.serializer())
@@ -190,6 +197,18 @@ fun App(
                                 entry<Route.DimClock> {
                                     DimClockRoute(onExit = { if (backStack.lastOrNull() == Route.DimClock) backStack.removeLastOrNull() })
                                 }
+                                entry<Route.Today> {
+                                    TodayRoute(
+                                        modifier = screen,
+                                        onOpenTimer = { backStack.selectTopLevel(Route.Timer) },
+                                    )
+                                }
+                                entry<Route.Templates> {
+                                    TemplatesRoute(
+                                        modifier = screen,
+                                        onBack = { if (backStack.lastOrNull() == Route.Templates) backStack.removeLastOrNull() },
+                                    )
+                                }
                                 entry<Route.Path> {
                                     PathRoute(
                                         modifier = screen,
@@ -216,6 +235,7 @@ fun App(
                                         onOpenList = { backStack.add(Route.BlockList(it.value)) },
                                         onOpenSync = { if (backStack.lastOrNull() == Route.Settings) backStack.add(Route.Sync) },
                                         onOpenAbout = { if (backStack.lastOrNull() == Route.Settings) backStack.add(Route.About) },
+                                        onOpenTemplates = { if (backStack.lastOrNull() == Route.Settings) backStack.add(Route.Templates) },
                                     )
                                 }
                                 entry<Route.About> {

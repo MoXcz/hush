@@ -3,15 +3,20 @@ package app.hush.today
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.time.Clock
+import kotlin.time.Instant
+
+object FixedClock : Clock {
+    override fun now(): Instant = Instant.parse("2026-11-05T09:00:00Z")
+}
 
 /** In memory; deleted items are kept as tombstones, like the Room one. */
 class FakeAgendaRepository(
-    private val clock: Clock,
+    private val clock: Clock = FixedClock,
     private val templates: FakeTemplateRepository = FakeTemplateRepository(),
 ) : AgendaRepository {
     val items = MutableStateFlow<List<AgendaItem>>(emptyList())
@@ -21,8 +26,8 @@ class FakeAgendaRepository(
     private var nextUid = 1
 
     override fun day(day: LocalDate): Flow<List<AgendaItem>> =
-        items.map { all ->
-            all.filter { it.day == day && it.uid !in deleted.value }.sortedWith(compareBy({ it.position }, { it.createdAt }))
+        combine(items, deleted) { all, gone ->
+            all.filter { it.day == day && it.uid !in gone }.sortedWith(compareBy({ it.position }, { it.createdAt }))
         }
 
     override suspend fun item(uid: String): AgendaItem? = items.value.firstOrNull { it.uid == uid && it.uid !in deleted.value }

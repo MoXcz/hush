@@ -44,6 +44,7 @@ class DataStoreTimerStateStore(
             startedAt = prefs[Keys.startedAtMillis]?.let(Instant::fromEpochMilliseconds),
             tagId = prefs[Keys.tagId]?.let(::TagId),
             blockedUntil = prefs[Keys.blockedUntilMillis]?.let(Instant::fromEpochMilliseconds),
+            agendaItemUid = prefs[Keys.agendaItemUid],
         )
     }
 
@@ -80,6 +81,8 @@ class DataStoreTimerStateStore(
             if (startedAt == null) prefs.remove(Keys.startedAtMillis) else prefs[Keys.startedAtMillis] = startedAt.toEpochMilliseconds()
             val tagId = snapshot.tagId
             if (tagId == null) prefs.remove(Keys.tagId) else prefs[Keys.tagId] = tagId.value
+            val agendaItemUid = snapshot.agendaItemUid
+            if (agendaItemUid == null) prefs.remove(Keys.agendaItemUid) else prefs[Keys.agendaItemUid] = agendaItemUid
             val blockedUntil = snapshot.blockedUntil
             if (blockedUntil == null) {
                 prefs.remove(Keys.blockedUntilMillis)
@@ -102,5 +105,6 @@ class DataStoreTimerStateStore(
         val overflowSinceMillis = longPreferencesKey("timer_overflow_since_ms")
         val pausedOverflowMillis = longPreferencesKey("timer_paused_overflow_ms")
         val blockedUntilMillis = longPreferencesKey("timer_blocked_until_ms")
+        val agendaItemUid = stringPreferencesKey("timer_agenda_item_uid")
     }
 }

@@ -14,6 +14,8 @@ import app.hush.timer.FakeWakeupScheduler
 import app.hush.timer.TestClock
 import app.hush.timer.TestClock.Companion.START
 import app.hush.timer.TimerController
+import app.hush.today.DayRollover
+import app.hush.today.FakeAgendaRepository
 import app.hush.usage.FakeAppUsageReader
 import app.hush.usage.FakeAppUsageRepository
 import app.hush.usage.WorkUsageRecorder
@@ -29,6 +31,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.TimeZone
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -41,6 +44,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class DimClockViewModelTest {
     private val settings = FakeSettingsRepository(Settings())
+    private val agenda = FakeAgendaRepository()
 
     @BeforeTest
     fun setUp() {
@@ -59,6 +63,8 @@ class DimClockViewModelTest {
             FakeBlockListRepository(),
             FakeTagRepository(),
             FakeActivityRepository(),
+            agenda,
+            DayRollover(agenda, TestClock(testScheduler), { TimeZone.UTC }, backgroundScope),
             FakeTimerStateStore(),
             FakeWakeupScheduler(),
             FakePhaseAlerts(),

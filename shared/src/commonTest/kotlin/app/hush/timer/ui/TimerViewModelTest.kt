@@ -18,9 +18,14 @@ import app.hush.timer.FakePhaseAlerts
 import app.hush.timer.FakeTimerStateStore
 import app.hush.timer.FakeWakeupScheduler
 import app.hush.timer.Phase
+import app.hush.timer.StartRequests
 import app.hush.timer.TestClock
 import app.hush.timer.TimerController
 import app.hush.timer.TimerDurations
+import app.hush.today.AgendaDraft
+import app.hush.today.AgendaKind
+import app.hush.today.DayRollover
+import app.hush.today.FakeAgendaRepository
 import app.hush.usage.FakeAppUsageReader
 import app.hush.usage.FakeAppUsageRepository
 import app.hush.usage.WorkUsageRecorder
@@ -34,6 +39,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.TimeZone
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -51,6 +57,9 @@ class TimerViewModelTest {
     private val blockLists = FakeBlockListRepository()
     private val tags = FakeTagRepository()
     private val activities = FakeActivityRepository()
+    private val agenda = FakeAgendaRepository()
+    private val starts = StartRequests()
+    private val sessions = FakeSessionRepository()
 
     @BeforeTest
     fun setUp() {
@@ -63,6 +72,7 @@ class TimerViewModelTest {
     }
 
     private fun TestScope.viewModel(features: DeviceFeatures = DeviceFeatures()): TimerViewModel {
+        val days = DayRollover(agenda, TestClock(testScheduler), { TimeZone.UTC }, backgroundScope)
         val controller =
             TimerController(
                 blocker,
@@ -70,16 +80,30 @@ class TimerViewModelTest {
                 blockLists,
                 tags,
                 activities,
+                agenda,
+                days,
                 FakeTimerStateStore(),
                 FakeWakeupScheduler(),
                 FakePhaseAlerts(),
-                FakeSessionRepository(),
+                sessions,
                 WorkUsageRecorder(FakeAppUsageReader(), FakeAppUsageRepository(), backgroundScope),
                 TestClock(testScheduler),
                 backgroundScope,
             )
         runCurrent()
-        return TimerViewModel(controller, blockLists, tags, activities, features).also { vm ->
+        return TimerViewModel(
+            controller,
+            blockLists,
+            tags,
+            activities,
+            agenda,
+            days,
+            sessions,
+            starts,
+            { TimeZone.UTC },
+            TestClock(testScheduler),
+            features,
+        ).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         }
     }
@@ -335,5 +359,49 @@ class TimerViewModelTest {
             act(vm, TimerAction.Finish)
             assertNull(vm.uiState.value.overtime)
             assertEquals(Phase.ShortBreak, vm.uiState.value.phase)
+        }
+
+    @Test
+    fun `a start asked for elsewhere skips a break in the way and starts work`() =
+        runTest {
+            val vm = viewModel()
+            act(vm, TimerAction.Skip)
+            assertEquals(Phase.ShortBreak, vm.uiState.value.phase)
+            starts.request()
+            runCurrent()
+            assertEquals(Phase.Work, vm.uiState.value.phase)
+            assertEquals(TimerStatus.Running, vm.uiState.value.status)
+            assertFalse(starts.pending.value)
+        }
+
+    @Test
+    fun `the to-do chip shows today's pick with its progress, and its activity hides the activity chip`() =
+        runTest {
+            val day = kotlinx.datetime.LocalDate(2026, 11, 5)
+            val gone = agenda.add(day, AgendaDraft(AgendaKind.Todo, "Gone activity", activityUid = "activity-9"))
+            val kobo = activities.add("Reading on Kobo")
+            val read = agenda.add(day, AgendaDraft(AgendaKind.Todo, "Leer", 30, activityUid = "activity-${kobo.value}"))
+            agenda.add(day, AgendaDraft(AgendaKind.Note, "A note"))
+            val vm = viewModel()
+            assertTrue(vm.uiState.value.showActivityChip)
+            assertEquals(
+                listOf("Gone activity", "Leer"),
+                vm.uiState.value.todos
+                    .map { it.text },
+            )
+            act(vm, TimerAction.SelectTodo(gone))
+            assertTrue(vm.uiState.value.showActivityChip)
+            act(vm, TimerAction.SelectTodo(read))
+            assertEquals(
+                read,
+                vm.uiState.value.todo
+                    ?.uid,
+            )
+            assertFalse(vm.uiState.value.showActivityChip)
+            act(vm, TimerAction.Start)
+            advanceTimeBy(10.minutes)
+            runCurrent()
+            assertEquals(10, vm.uiState.value.todoMinutes)
+            assertFalse(vm.uiState.value.canSwitchTag)
         }
 }

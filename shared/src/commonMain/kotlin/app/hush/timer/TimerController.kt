@@ -17,6 +17,9 @@ import app.hush.settings.SettingsRepository
 import app.hush.tags.Tag
 import app.hush.tags.TagId
 import app.hush.tags.TagRepository
+import app.hush.today.AgendaKind
+import app.hush.today.AgendaRepository
+import app.hush.today.DayRollover
 import app.hush.usage.WorkUsageRecorder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -68,14 +71,17 @@ enum class TimerCommandResult {
  * end keeps counting (and blocking, renewed in chunks) until [finish]. No blocker call is ever
  * retried automatically.
  * Durations come from the selected tag; every tag blocks with the same Deep work list. The selected
- * activity can change at any time and is written into a work phase when it's recorded.
+ * activity can change at any time and is written into a work phase when it's recorded. A picked
+ * to-do is fixed at Start like the tag, and its activity, if it has one, replaces the selected one.
  */
 class TimerController(
     private val blocker: Blocker,
     private val settingsRepository: SettingsRepository,
     private val blockLists: BlockListRepository,
     tagRepository: TagRepository,
-    activityRepository: ActivityRepository,
+    private val activityRepository: ActivityRepository,
+    private val agenda: AgendaRepository,
+    private val days: DayRollover,
     private val store: TimerStateStore,
     private val wakeups: WakeupScheduler,
     private val alerts: PhaseAlerts,
@@ -90,6 +96,7 @@ class TimerController(
     private var durations = TimerDurations()
     private var tag: Tag? = null
     private var activity: Activity? = null
+    private var agendaSelection: String? = null
 
     // A deleted or unknown selection falls back to the first remaining tag.
     private val selectedTag =
@@ -121,6 +128,14 @@ class TimerController(
                 restored.complete(Unit)
             }
             launch {
+                settingsRepository.settings.map { it.selectedAgendaItemUid }.distinctUntilChanged().collect { uid ->
+                    mutex.withLock {
+                        agendaSelection = uid
+                        mutableState.update { it.copy(agendaItemUid = it.snapshot.agendaItemUidOr(uid)) }
+                    }
+                }
+            }
+            launch {
                 selectedActivity.collect { newActivity ->
                     mutex.withLock {
                         activity = newActivity
@@ -150,6 +165,23 @@ class TimerController(
         }
     }
 
+    /**
+     * Picks the to-do for the next work phase (null: none). Refused (false) while a work phase is in
+     * progress, or if [uid] isn't an open to-do of today.
+     */
+    suspend fun selectAgendaItem(uid: String?): Boolean {
+        restored.await()
+        return mutex.withLock {
+            if (current().workInProgress) return@withLock false
+            if (uid != null && !isOpenToday(uid)) return@withLock false
+            settingsRepository.setSelectedAgendaItem(uid)
+            // Set here too, so a Start right after sees it before the settings flow catches up.
+            agendaSelection = uid
+            mutableState.update { it.copy(agendaItemUid = uid) }
+            true
+        }
+    }
+
     /** Selects what the work phases are spent doing (null: nothing). Allowed at any time, also mid-phase. */
     suspend fun selectActivity(id: ActivityId?) {
         settingsRepository.setSelectedActivity(id)
@@ -161,6 +193,28 @@ class TimerController(
                 snapshot.run is RunState.Running || snapshot.run is RunState.Overflowing -> TimerCommandResult.Ok
                 snapshot.phase != Phase.Work -> run(snapshot)
                 else -> startWork(snapshot)
+            }
+        }
+
+    /** Starts work now, for a Start asked for outside the timer: a break in the way is skipped, all under one lock. */
+    suspend fun startWorkNow(): TimerCommandResult =
+        command { snapshot ->
+            when {
+                snapshot.run.isLive && snapshot.phase == Phase.Work -> {
+                    TimerCommandResult.Ok
+                }
+
+                snapshot.phase == Phase.Work -> {
+                    startWork(snapshot)
+                }
+
+                // Breaks are never blocked, so nothing has to stop before moving on.
+                else -> {
+                    alerts.clear()
+                    val work = PomodoroEngine.advance(snapshot, durations)
+                    publish(work)
+                    startWork(work)
+                }
             }
         }
 
@@ -279,15 +333,33 @@ class TimerController(
                 startedAt = startedAt,
                 endedAt = endedAt,
                 outcome = outcome,
-                activityId = activity?.id,
+                activityId = agendaActivity(snapshot.agendaItemUid) ?: activity?.id,
                 focused = PomodoroEngine.focused(snapshot, endedAt),
+                agendaItemUid = snapshot.agendaItemUid,
             )
         usage.record(uid, startedAt, endedAt)
+    }
+
+    private suspend fun agendaActivity(uid: String?): ActivityId? {
+        val activityUid = uid?.let { agenda.item(it) }?.activityUid ?: return null
+        return activityRepository.activities
+            .first()
+            .firstOrNull { it.uid == activityUid }
+            ?.id
+    }
+
+    // A stale pick (ticked, deleted, yesterday's) means no to-do.
+    private suspend fun pickedAgendaItem(): String? = agendaSelection?.takeIf { isOpenToday(it) }
+
+    private suspend fun isOpenToday(uid: String): Boolean {
+        val item = agenda.item(uid) ?: return false
+        return item.kind == AgendaKind.Todo && !item.done && item.day == days.today()
     }
 
     private suspend fun restore() {
         apply(selectedTag.first())
         activity = selectedActivity.first()
+        agendaSelection = settingsRepository.settings.first().selectedAgendaItemUid
         val stored = store.load() ?: PomodoroEngine.initial(durations)
         publish(PomodoroEngine.withDurations(stored, durations))
         expireLocked()
@@ -344,7 +416,12 @@ class TimerController(
 
     private suspend fun run(snapshot: TimerSnapshot): TimerCommandResult {
         alerts.clear()
-        val tagged = if (snapshot.phase == Phase.Work && snapshot.run == RunState.Ready) snapshot.copy(tagId = tag?.id) else snapshot
+        val tagged =
+            if (snapshot.phase == Phase.Work && snapshot.run == RunState.Ready) {
+                snapshot.copy(tagId = tag?.id, agendaItemUid = pickedAgendaItem())
+            } else {
+                snapshot
+            }
         publish(PomodoroEngine.start(tagged, clock.now()))
         return TimerCommandResult.Ok
     }
@@ -397,6 +474,7 @@ class TimerController(
                 tag = tag,
                 activity = activity,
                 overflow = PomodoroEngine.overflow(snapshot, now),
+                agendaItemUid = snapshot.agendaItemUidOr(agendaSelection),
             )
         val run = snapshot.run
         val renewAt = snapshot.blockedUntil?.takeIf { snapshot.blocking }?.minus(BLOCK_RENEW_LEAD)
@@ -453,6 +531,8 @@ class TimerController(
         val BLOCK_RENEW_LEAD = 1.minutes
     }
 }
+
+private fun TimerSnapshot.agendaItemUidOr(selection: String?): String? = if (workInProgress) agendaItemUid else selection
 
 private val RunState.isLive: Boolean get() = this is RunState.Running || this is RunState.Overflowing
 

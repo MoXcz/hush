@@ -19,6 +19,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -90,6 +91,7 @@ import app.hush.resources.timer_skip
 import app.hush.resources.timer_start
 import app.hush.resources.timer_up_next
 import app.hush.resources.timer_work_count
+import app.hush.resources.todo_progress_today
 import app.hush.tags.Tag
 import app.hush.tags.TagColor
 import app.hush.tags.TagId
@@ -146,6 +148,16 @@ fun TimerScreen(
     val motionScheme = MaterialTheme.motionScheme
     var showTags by rememberSaveable { mutableStateOf(false) }
     var showActivities by rememberSaveable { mutableStateOf(false) }
+    var showTodos by rememberSaveable { mutableStateOf(false) }
+    if (showTodos) {
+        TodoSheet(
+            todos = state.todos,
+            selected = state.todo?.uid,
+            canSwitch = state.canSwitchTag,
+            onSelect = { onAction(TimerAction.SelectTodo(it)) },
+            onDismiss = { showTodos = false },
+        )
+    }
     if (showActivities) {
         ActivitySheet(
             activities = state.activities,
@@ -178,9 +190,13 @@ fun TimerScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) {
                 state.tag?.let { tag -> TagChip(tag = tag, onClick = { showTags = true }) }
-                ActivityChip(activity = state.activity, onClick = { showActivities = true })
+                TodoChip(todo = state.todo, onClick = { showTodos = true })
+                if (state.showActivityChip) ActivityChip(activity = state.activity, onClick = { showActivities = true })
             }
             TimerDial(state = state, colors = colors, onClick = onOpenDimClock)
             TimerControls(state = state, colors = colors, onAction = onAction)
@@ -285,8 +301,14 @@ private fun TimerDial(
                     ),
                 maxLines = 1,
             )
+            val target = state.todo?.targetMinutes
             Text(
-                stringResource(Res.string.timer_work_count, state.workPhase, state.workPhasesPerSet),
+                if (target != null) {
+                    val progress = stringResource(Res.string.todo_progress_today, state.todoMinutes, target)
+                    if (state.todoMinutes >= target) "✓ $progress" else progress
+                } else {
+                    stringResource(Res.string.timer_work_count, state.workPhase, state.workPhasesPerSet)
+                },
                 style = MaterialTheme.typography.titleLarge.copy(fontFamily = LocalAppFonts.current.clock),
                 color = MaterialTheme.colorScheme.outline,
             )

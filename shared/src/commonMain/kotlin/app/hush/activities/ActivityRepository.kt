@@ -60,4 +60,4 @@ class RoomActivityRepository(
     private fun now(): Long = clock.now().toEpochMilliseconds()
 }
 
-private fun ActivityEntity.toActivity(): Activity = Activity(ActivityId(id), name, deleted)
+private fun ActivityEntity.toActivity(): Activity = Activity(ActivityId(id), name, deleted, uid)

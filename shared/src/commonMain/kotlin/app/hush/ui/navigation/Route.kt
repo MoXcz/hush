@@ -13,6 +13,14 @@ sealed interface Route : NavKey {
     @Serializable
     data object DimClock : Route
 
+    /** The day's to-dos and notes. */
+    @Serializable
+    data object Today : Route
+
+    /** Day templates. Sits on top of settings. */
+    @Serializable
+    data object Templates : Route
+
     @Serializable
     data object Path : Route
 

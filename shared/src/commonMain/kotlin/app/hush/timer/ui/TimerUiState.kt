@@ -7,6 +7,7 @@ import app.hush.activities.ActivityId
 import app.hush.tags.Tag
 import app.hush.tags.TagId
 import app.hush.timer.Phase
+import app.hush.today.AgendaItem
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
@@ -49,7 +50,18 @@ data class TimerUiState(
     val activities: List<Activity> = emptyList(),
     /** Time past the end of a work phase with overflow on; null otherwise. Shows "Over time" and Finish. */
     val overtime: Duration? = null,
-)
+    /** The to-do of this work phase, or the one picked for the next; null when none. */
+    val todo: AgendaItem? = null,
+    /** Today's open to-dos, in the to-do sheet. */
+    val todos: List<AgendaItem> = emptyList(),
+    /** Focus time on [todo] today, the running phase included. */
+    val todoMinutes: Int = 0,
+    /** The activity [todo] supplies; null when it has none or it's gone. */
+    val todoActivity: Activity? = null,
+) {
+    /** A to-do's activity replaces the picked one, so the activity chip steps aside. */
+    val showActivityChip: Boolean get() = todoActivity == null
+}
 
 sealed interface TimerAction {
     data object Start : TimerAction
@@ -72,6 +84,11 @@ sealed interface TimerAction {
     /** Null picks nothing. */
     data class SelectActivity(
         val id: ActivityId?,
+    ) : TimerAction
+
+    /** Null picks no to-do. */
+    data class SelectTodo(
+        val uid: String?,
     ) : TimerAction
 
     /** Adds an activity by name and picks it. */

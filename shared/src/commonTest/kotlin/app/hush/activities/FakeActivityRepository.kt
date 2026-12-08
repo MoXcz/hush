@@ -16,7 +16,13 @@ class FakeActivityRepository(
 
     override val allActivities: Flow<List<Activity>> = rows
 
-    override suspend fun add(name: String): ActivityId = ActivityId(nextId++).also { id -> rows.update { it + Activity(id, name) } }
+    override suspend fun add(name: String): ActivityId =
+        ActivityId(nextId++).also { id ->
+            rows.update {
+                it +
+                    Activity(id, name, uid = "activity-${id.value}")
+            }
+        }
 
     override suspend fun rename(
         id: ActivityId,

@@ -6,6 +6,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
@@ -27,9 +30,19 @@ class DayRollover(
     private val zones: TimeZoneSource,
     private val scope: CoroutineScope,
 ) {
+    private val mutableDay = MutableStateFlow(today())
+
+    /** The local day, updated by every roll. Screens list this day. */
+    val day: StateFlow<LocalDate> = mutableDay.asStateFlow()
+
     fun today(): LocalDate = clock.now().toLocalDateTime(zones.current()).date
 
-    suspend fun roll(): RolloverPlan = agenda.rollover(today())
+    suspend fun roll(): RolloverPlan {
+        val today = today()
+        val plan = agenda.rollover(today)
+        mutableDay.value = today
+        return plan
+    }
 
     fun launch() {
         scope.launch { rollQuietly() }

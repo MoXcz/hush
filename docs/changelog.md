@@ -10,6 +10,13 @@ and date.
 
 ## Unreleased
 
+### Added
+
+- A Today tab: to-dos and timestamped notes for the day, each to-do with an optional daily target
+  in minutes and a ▶ that starts the timer on it. Unfinished one-off to-dos move to the next day.
+- Settings → Today → Day templates: to-dos copied into Today each morning, per weekday.
+- The timer has a to-do chip; a work phase counts towards its to-do's target.
+
 ## 1.2.0
 
 ### Added

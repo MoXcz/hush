@@ -18,6 +18,10 @@ import app.hush.settings.Settings
 import app.hush.tags.FakeTagRepository
 import app.hush.tags.TagId
 import app.hush.timer.TestClock.Companion.START
+import app.hush.today.AgendaDraft
+import app.hush.today.AgendaKind
+import app.hush.today.DayRollover
+import app.hush.today.FakeAgendaRepository
 import app.hush.usage.AppTime
 import app.hush.usage.FakeAppUsageReader
 import app.hush.usage.FakeAppUsageRepository
@@ -27,6 +31,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -52,6 +57,7 @@ class TimerControllerTest {
     private val activities = FakeActivityRepository()
     private val usageReader = FakeAppUsageReader()
     private val appUsage = FakeAppUsageRepository()
+    private val agenda = FakeAgendaRepository()
 
     private fun TestScope.controller(): TimerController =
         TimerController(
@@ -60,6 +66,8 @@ class TimerControllerTest {
             blockLists,
             tags,
             activities,
+            agenda,
+            DayRollover(agenda, TestClock(testScheduler), { TimeZone.UTC }, backgroundScope),
             store,
             wakeups,
             alerts,
@@ -94,6 +102,8 @@ class TimerControllerTest {
                     blockLists,
                     tags,
                     activities,
+                    agenda,
+                    DayRollover(agenda, TestClock(testScheduler), { TimeZone.UTC }, backgroundScope),
                     failing,
                     wakeups,
                     alerts,
@@ -249,6 +259,8 @@ class TimerControllerTest {
                     blockLists,
                     tags,
                     activities,
+                    agenda,
+                    DayRollover(agenda, TestClock(testScheduler), { TimeZone.UTC }, backgroundScope),
                     store,
                     wakeups,
                     alerts,
@@ -447,6 +459,8 @@ class TimerControllerTest {
                     blockLists,
                     tags,
                     activities,
+                    agenda,
+                    DayRollover(agenda, TestClock(testScheduler), { TimeZone.UTC }, backgroundScope),
                     store,
                     wakeups,
                     alerts,
@@ -1127,5 +1141,127 @@ class TimerControllerTest {
             advance(25.minutes)
             assertTrue(timer.snapshot.blocking)
             assertEquals(START + 40.minutes, timer.snapshot.blockedUntil)
+        }
+
+    private val today = kotlinx.datetime.LocalDate(2026, 11, 5)
+
+    @Test
+    fun `the picked to-do is fixed at Start and recorded with the work phase`() =
+        runTest {
+            val read = agenda.add(today, AgendaDraft(AgendaKind.Todo, "Leer", 30))
+            val other = agenda.add(today, AgendaDraft(AgendaKind.Todo, "Otro"))
+            val timer = controller()
+            assertTrue(timer.selectAgendaItem(read))
+            runCurrent()
+            assertEquals(read, timer.state.value.agendaItemUid)
+            timer.start()
+            assertEquals(read, timer.snapshot.agendaItemUid)
+            assertFalse(timer.selectAgendaItem(other))
+            advance(25.minutes)
+            assertEquals(
+                read,
+                sessions.rows.value
+                    .single()
+                    .agendaItemUid,
+            )
+        }
+
+    @Test
+    fun `the to-do can be changed again in a break, and the pick carries to the next work phase`() =
+        runTest {
+            val read = agenda.add(today, AgendaDraft(AgendaKind.Todo, "Leer"))
+            val timer = controller()
+            timer.selectAgendaItem(read)
+            timer.start()
+            advance(25.minutes)
+            assertEquals(Phase.ShortBreak, timer.snapshot.phase)
+            assertTrue(timer.selectAgendaItem(null))
+            assertTrue(timer.selectAgendaItem(read))
+            timer.skip()
+            timer.start()
+            assertEquals(read, timer.snapshot.agendaItemUid)
+        }
+
+    @Test
+    fun `a ticked, deleted or older to-do is not linked`() =
+        runTest {
+            val done = agenda.add(today, AgendaDraft(AgendaKind.Todo, "Done"))
+            agenda.setDone(done, true)
+            val old = agenda.add(kotlinx.datetime.LocalDate(2026, 11, 4), AgendaDraft(AgendaKind.Todo, "Yesterday"))
+            val gone = agenda.add(today, AgendaDraft(AgendaKind.Todo, "Gone"))
+            agenda.delete(gone)
+            val timer = controller()
+            for (uid in listOf(done, old, gone)) {
+                timer.selectAgendaItem(uid)
+                timer.start()
+                assertNull(timer.snapshot.agendaItemUid, uid)
+                timer.reset()
+            }
+        }
+
+    @Test
+    fun `a to-do with an activity supplies it instead of the selected one`() =
+        runTest {
+            val kobo = activities.add("Reading on Kobo")
+            val study = activities.add("Study")
+            val read = agenda.add(today, AgendaDraft(AgendaKind.Todo, "Leer", activityUid = "activity-${kobo.value}"))
+            val timer = controller()
+            timer.selectActivity(study)
+            timer.selectAgendaItem(read)
+            timer.start()
+            advance(25.minutes)
+            assertEquals(
+                kobo,
+                sessions.rows.value
+                    .single()
+                    .activityId,
+            )
+        }
+
+    @Test
+    fun `a to-do whose activity was deleted leaves the selected activity`() =
+        runTest {
+            val kobo = activities.add("Reading on Kobo")
+            val study = activities.add("Study")
+            activities.delete(kobo)
+            val read = agenda.add(today, AgendaDraft(AgendaKind.Todo, "Leer", activityUid = "activity-${kobo.value}"))
+            val timer = controller()
+            timer.selectActivity(study)
+            timer.selectAgendaItem(read)
+            timer.start()
+            advance(25.minutes)
+            assertEquals(
+                study,
+                sessions.rows.value
+                    .single()
+                    .activityId,
+            )
+        }
+
+    @Test
+    fun `starting work from elsewhere skips a break in the way under one command`() =
+        runTest {
+            val timer = controller()
+            timer.skip()
+            timer.start()
+            assertEquals(Phase.ShortBreak, timer.snapshot.phase)
+            assertEquals(TimerCommandResult.Ok, timer.startWorkNow())
+            assertEquals(Phase.Work, timer.snapshot.phase)
+            assertTrue(timer.snapshot.run is RunState.Running)
+            assertTrue(sessions.rows.value.isEmpty())
+            val running = timer.snapshot
+            assertEquals(TimerCommandResult.Ok, timer.startWorkNow())
+            assertEquals(running, timer.snapshot)
+        }
+
+    @Test
+    fun `a refused start from elsewhere leaves a ready work phase`() =
+        runTest {
+            val timer = controller()
+            timer.skip()
+            blocker.nextResult = BlockResult.Refused
+            assertEquals(TimerCommandResult.Refused, timer.startWorkNow())
+            assertEquals(Phase.Work, timer.snapshot.phase)
+            assertEquals(RunState.Ready, timer.snapshot.run)
         }
 }

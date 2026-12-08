@@ -28,6 +28,7 @@ import app.hush.tags.TagColor
 import app.hush.tags.TagId
 import app.hush.tags.TagRepository
 import app.hush.timer.TimerDurations
+import app.hush.today.TemplateRepository
 import app.hush.usage.AppUsageReader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -106,6 +107,8 @@ data class SettingsUiState(
     val appUsageOn: Boolean? = null,
     /** The row is Hush's own switch (desktop), not a link to the system's usage access page. */
     val appUsageSwitch: Boolean = false,
+    /** Names of the day templates, for the Day templates row. */
+    val templateNames: List<String> = emptyList(),
     /** Rules in force; the activity editor lists the apps sorted into its activity. */
     val rules: List<ActivityRule> = emptyList(),
 ) {
@@ -238,6 +241,7 @@ class SettingsViewModel(
     private val setup: BlockerSetup,
     sync: SyncController,
     private val clock: Clock,
+    templates: TemplateRepository,
     private val features: DeviceFeatures = DeviceFeatures(),
 ) : ViewModel() {
     private val editor = MutableStateFlow<TagEditor?>(null)
@@ -263,11 +267,16 @@ class SettingsViewModel(
         combine(
             settingsRepository.settings,
             tagRepository.tags,
-            combine(editor, ruleRepository.rules, ::Pair),
+            combine(
+                editor,
+                ruleRepository.rules,
+                templates.templates,
+            ) { editor, rules, templates -> Triple(editor, rules, templates.map { it.name }) },
             blockLists.lists,
             combine(blockingOn, syncSummary, activityRepository.activities, activityEditor, appUsageOn, ::ExtraState),
-        ) { settings, tags, (editor, rules), lists, extra ->
+        ) { settings, tags, (editor, rules, templateNames), lists, extra ->
             SettingsUiState(
+                templateNames = templateNames,
                 tags = tags,
                 editor = editor,
                 rules = rules,

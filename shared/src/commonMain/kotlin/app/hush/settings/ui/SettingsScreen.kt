@@ -89,8 +89,11 @@ import app.hush.resources.settings_sync
 import app.hush.resources.settings_sync_pair_computer
 import app.hush.resources.settings_sync_pair_phone
 import app.hush.resources.settings_tags
+import app.hush.resources.settings_templates
+import app.hush.resources.settings_templates_none
 import app.hush.resources.settings_timer
 import app.hush.resources.settings_title
+import app.hush.resources.settings_today
 import app.hush.resources.settings_work
 import app.hush.resources.settings_work_phases
 import app.hush.resources.tag_delete
@@ -132,6 +135,7 @@ fun SettingsRoute(
     onOpenList: (ProfileId) -> Unit,
     onOpenSync: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenTemplates: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = koinViewModel(),
 ) {
@@ -146,6 +150,7 @@ fun SettingsRoute(
         onOpenList = onOpenList,
         onOpenSync = onOpenSync,
         onOpenAbout = onOpenAbout,
+        onOpenTemplates = onOpenTemplates,
         modifier = modifier,
     )
 }
@@ -157,6 +162,7 @@ fun SettingsScreen(
     onOpenList: (ProfileId) -> Unit,
     onOpenSync: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenTemplates: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     state.editor?.let { TagEditorSheet(editor = it, onAction = onAction) }
@@ -261,6 +267,15 @@ fun SettingsScreen(
                     supporting = stringResource(Res.string.settings_dim_clock_lock_screen_summary),
                 )
             }
+
+            SectionTitle(stringResource(Res.string.settings_today))
+            NavRow(
+                label = stringResource(Res.string.settings_templates),
+                onClick = onOpenTemplates,
+                index = 0,
+                count = 1,
+                supporting = state.templateNames.joinToString(", ").ifEmpty { stringResource(Res.string.settings_templates_none) },
+            )
 
             if (state.showBlocking) {
                 SectionTitle(stringResource(Res.string.settings_detox))
@@ -544,5 +559,14 @@ private fun SettingsScreenPreview() {
             Tag(TagId(1), "Focus", TagColor.Indigo, TimerDurations()),
             Tag(TagId(2), "Light", TagColor.Teal, TimerDurations(work = 20.minutes, shortBreak = 10.minutes)),
         )
-    HushTheme { SettingsScreen(state = SettingsUiState(tags = tags), onAction = {}, onOpenList = {}, onOpenSync = {}, onOpenAbout = {}) }
+    HushTheme {
+        SettingsScreen(
+            state = SettingsUiState(tags = tags),
+            onAction = {},
+            onOpenList = {},
+            onOpenSync = {},
+            onOpenAbout = {},
+            onOpenTemplates = {},
+        )
+    }
 }

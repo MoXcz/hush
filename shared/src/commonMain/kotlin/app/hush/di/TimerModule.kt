@@ -2,6 +2,7 @@
 package app.hush.di
 
 import app.hush.data.prefs.DataStoreTimerStateStore
+import app.hush.timer.StartRequests
 import app.hush.timer.TimerController
 import app.hush.timer.TimerStateStore
 import app.hush.timer.ui.TimerViewModel
@@ -16,6 +17,7 @@ val timerModule =
     module {
         singleOf(::DataStoreTimerStateStore) bind TimerStateStore::class
         singleOf(::TimerController)
+        singleOf(::StartRequests)
         viewModelOf(::TimerViewModel)
         viewModelOf(::DimClockViewModel)
     }

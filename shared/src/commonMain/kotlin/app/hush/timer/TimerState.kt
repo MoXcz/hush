@@ -63,6 +63,8 @@ data class TimerSnapshot(
     val startedAt: Instant? = null,
     /** The tag of a started work phase, fixed at Start so history is right even if the tag changes. */
     val tagId: TagId? = null,
+    /** The to-do of a started work phase, fixed at Start like [tagId]. */
+    val agendaItemUid: String? = null,
     /** When the blocker session ends; renewed before then while overflowing. */
     val blockedUntil: Instant? = null,
 ) {
@@ -83,6 +85,8 @@ data class TimerState(
     val activity: Activity? = null,
     /** Time past the end while in overtime, else null. */
     val overflow: Duration? = null,
+    /** The to-do of the work phase in progress, else the one picked for the next (may be stale; screens check it). */
+    val agendaItemUid: String? = null,
 ) {
     val phase: Phase get() = snapshot.phase
     val isRunning: Boolean get() = snapshot.run is RunState.Running || snapshot.run is RunState.Overflowing

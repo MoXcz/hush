@@ -215,7 +215,7 @@ class StatsViewModelTest {
     @Test
     fun `an activity counts its work phase's focus time next to the apps`() =
         runTest {
-            val kobo = Activity(ActivityId(1), "Reading on Kobo")
+            val kobo = Activity(ActivityId(1), "Reading on Kobo", uid = "activity-1")
             activities.rows.value = listOf(kobo)
             sessions.rows.value +=
                 Session(
@@ -288,7 +288,7 @@ class StatsViewModelTest {
             assertEquals(listOf(ActivityRule("anki", "ANKI", study)), rules.rules.value)
 
             val state = vm.uiState.value
-            val studyActivity = Activity(study, "Study")
+            val studyActivity = Activity(study, "Study", uid = "activity-1")
             assertTrue(state.showByActivity)
             assertEquals(listOf(SortedTime(studyActivity, 10.minutes), SortedTime(null, 5.minutes)), state.byActivity)
             assertEquals(mapOf("anki" to studyActivity), state.ruleActivities)
