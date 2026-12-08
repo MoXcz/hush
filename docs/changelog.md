@@ -10,6 +10,8 @@ and date.
 
 ## Unreleased
 
+## 1.2.0
+
 ### Added
 
 - Settings → Timer → "Keep counting after the end": a work phase counts up past 0 ("Over time")
