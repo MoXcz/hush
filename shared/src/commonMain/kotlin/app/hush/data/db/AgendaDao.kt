@@ -17,6 +17,12 @@ interface AgendaDao {
     @Query("SELECT * FROM agenda_item WHERE day = :day AND deleted = 0 ORDER BY position, createdAtMillis")
     fun day(day: String): Flow<List<AgendaItemEntity>>
 
+    @Query(
+        "SELECT * FROM agenda_item WHERE createdDay <= :day AND day > :day AND kind = 'Todo' AND templateItemUid IS NULL " +
+            "AND deleted = 0 ORDER BY position, createdAtMillis",
+    )
+    fun carriedPast(day: String): Flow<List<AgendaItemEntity>>
+
     @Query("SELECT * FROM agenda_item WHERE uid = :uid")
     suspend fun get(uid: String): AgendaItemEntity?
 

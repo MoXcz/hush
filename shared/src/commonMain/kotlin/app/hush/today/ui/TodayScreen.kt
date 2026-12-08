@@ -71,6 +71,8 @@ import app.hush.resources.today_done
 import app.hush.resources.today_edit_note
 import app.hush.resources.today_edit_todo
 import app.hush.resources.today_focus
+import app.hush.resources.today_journal_lost
+import app.hush.resources.today_journal_pick
 import app.hush.resources.today_kind_note
 import app.hush.resources.today_kind_todo
 import app.hush.resources.today_log
@@ -95,6 +97,7 @@ import app.hush.today.formatDayTitle
 import app.hush.today.formatMinutes
 import app.hush.today.formatSince
 import app.hush.ui.AnimatedNotice
+import app.hush.ui.NoticeCard
 import app.hush.ui.ScreenTitle
 import app.hush.ui.ScreenTopBar
 import app.hush.ui.SectionTitle
@@ -143,6 +146,15 @@ fun TodayScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 32.dp),
                 )
+            }
+            if (state.journalLost) {
+                item(key = "journal") {
+                    NoticeCard(
+                        text = stringResource(Res.string.today_journal_lost),
+                        actionLabel = stringResource(Res.string.today_journal_pick),
+                        onAction = { onAction(TodayAction.PickJournalFolder) },
+                    )
+                }
             }
             item(key = "quick") { QuickAdd(state = state, onAction = onAction, modifier = Modifier.padding(horizontal = 16.dp)) }
             item(key = "notice") {

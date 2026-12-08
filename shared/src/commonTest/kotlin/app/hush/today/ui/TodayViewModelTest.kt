@@ -6,6 +6,8 @@ import app.hush.blocker.fake.FakeBlocker
 import app.hush.blocklists.FakeBlockListRepository
 import app.hush.history.FakeSessionRepository
 import app.hush.history.SessionOutcome
+import app.hush.journal.FakeJournalStorage
+import app.hush.journal.JournalFolder
 import app.hush.settings.FakeSettingsRepository
 import app.hush.tags.FakeTagRepository
 import app.hush.timer.FakePhaseAlerts
@@ -52,6 +54,7 @@ class TodayViewModelTest {
     private val today = LocalDate(2026, 11, 5)
     private val sessions = FakeSessionRepository()
     private val starts = StartRequests()
+    private val journal = FakeJournalStorage()
     private lateinit var agenda: FakeAgendaRepository
     private lateinit var timer: TimerController
 
@@ -88,7 +91,17 @@ class TodayViewModelTest {
                 backgroundScope,
             )
         runCurrent()
-        return TodayViewModel(agenda, days, sessions, activities, timer, TodoStarter(timer, starts), { TimeZone.UTC }, clock).also { vm ->
+        return TodayViewModel(
+            agenda,
+            days,
+            sessions,
+            activities,
+            timer,
+            TodoStarter(timer, starts),
+            { TimeZone.UTC },
+            clock,
+            journal,
+        ).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
             runCurrent()
         }
@@ -275,5 +288,17 @@ class TodayViewModelTest {
                     .item
             assertEquals(LocalDate(2026, 11, 3), item.createdDay)
             assertEquals(today, item.day)
+        }
+
+    @Test
+    fun `a lost journal folder shows one line that opens the picker`() =
+        runTest {
+            val vm = viewModel()
+            assertFalse(vm.uiState.value.journalLost)
+            journal.folder.value = JournalFolder.Lost
+            runCurrent()
+            assertTrue(vm.uiState.value.journalLost)
+            act(vm, TodayAction.PickJournalFolder)
+            assertEquals(1, journal.picks)
         }
 }

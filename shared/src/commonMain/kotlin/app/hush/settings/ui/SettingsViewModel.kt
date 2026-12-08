@@ -14,6 +14,8 @@ import app.hush.blocker.BlockerSetup
 import app.hush.blocklists.BlockList
 import app.hush.blocklists.BlockListRepository
 import app.hush.core.DeviceFeatures
+import app.hush.journal.JournalFolder
+import app.hush.journal.JournalStorage
 import app.hush.rules.ActivityRule
 import app.hush.rules.ActivityRuleRepository
 import app.hush.settings.SettingsRepository
@@ -108,6 +110,8 @@ data class SettingsUiState(
     val appUsageOn: Boolean? = null,
     /** The row is Hush's own switch (desktop), not a link to the system's usage access page. */
     val appUsageSwitch: Boolean = false,
+    /** The Journal folder row; null where day files aren't written (desktop). */
+    val journalFolder: JournalFolder? = null,
     /** Names of the day templates, for the Day templates row. */
     val templateNames: List<String> = emptyList(),
     /** Rules in force; the activity editor lists the apps sorted into its activity. */
@@ -202,6 +206,9 @@ sealed interface SettingsAction {
         val enabled: Boolean,
     ) : SettingsAction
 
+    /** Opens the system folder picker for the day files. */
+    data object PickJournalFolder : SettingsAction
+
     data class SetRemindersOn(
         val enabled: Boolean,
     ) : SettingsAction
@@ -247,6 +254,7 @@ class SettingsViewModel(
     sync: SyncController,
     private val clock: Clock,
     templates: TemplateRepository,
+    private val journal: JournalStorage,
     private val features: DeviceFeatures = DeviceFeatures(),
 ) : ViewModel() {
     private val editor = MutableStateFlow<TagEditor?>(null)
@@ -272,16 +280,15 @@ class SettingsViewModel(
         combine(
             settingsRepository.settings,
             tagRepository.tags,
-            combine(
-                editor,
-                ruleRepository.rules,
-                templates.templates,
-            ) { editor, rules, templates -> Triple(editor, rules, templates.map { it.name }) },
+            combine(editor, ruleRepository.rules, templates.templates, journal.folder) { editor, rules, templates, folder ->
+                EditorState(editor, rules, templates.map { it.name }, folder.takeIf { features.journal })
+            },
             blockLists.lists,
             combine(blockingOn, syncSummary, activityRepository.activities, activityEditor, appUsageOn, ::ExtraState),
-        ) { settings, tags, (editor, rules, templateNames), lists, extra ->
+        ) { settings, tags, (editor, rules, templateNames, journalFolder), lists, extra ->
             SettingsUiState(
                 templateNames = templateNames,
+                journalFolder = journalFolder,
                 tags = tags,
                 editor = editor,
                 rules = rules,
@@ -435,6 +442,10 @@ class SettingsViewModel(
                 viewModelScope.launch { settingsRepository.setOverflowAfterEnd(action.enabled) }
             }
 
+            SettingsAction.PickJournalFolder -> {
+                journal.pickFolder()
+            }
+
             is SettingsAction.SetRemindersOn -> {
                 viewModelScope.launch { settingsRepository.setRemindersOn(action.enabled) }
             }
@@ -453,6 +464,13 @@ class SettingsViewModel(
         }
     }
 }
+
+private data class EditorState(
+    val editor: TagEditor?,
+    val rules: List<ActivityRule>,
+    val templateNames: List<String>,
+    val journalFolder: JournalFolder?,
+)
 
 private data class ExtraState(
     val blockingOn: Boolean?,

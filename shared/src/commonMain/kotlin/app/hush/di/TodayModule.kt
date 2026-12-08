@@ -3,6 +3,7 @@ package app.hush.di
 
 import app.hush.core.ApplicationScope
 import app.hush.data.prefs.DataStoreReminderStore
+import app.hush.journal.JournalController
 import app.hush.today.AgendaRepository
 import app.hush.today.DayRollover
 import app.hush.today.ReminderController
@@ -26,6 +27,7 @@ val todayModule =
         singleOf(::DataStoreReminderStore) bind ReminderStore::class
         singleOf(::ReminderController)
         singleOf(::TodoStarter)
+        singleOf(::JournalController)
         viewModelOf(::TodayViewModel)
         viewModelOf(::TemplatesViewModel)
     }

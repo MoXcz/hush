@@ -8,6 +8,8 @@ import app.hush.activities.Activity
 import app.hush.activities.ActivityRepository
 import app.hush.core.TimeZoneSource
 import app.hush.history.SessionRepository
+import app.hush.journal.JournalFolder
+import app.hush.journal.JournalStorage
 import app.hush.timer.PomodoroEngine
 import app.hush.timer.TimerController
 import app.hush.today.AGENDA_TEXT_MAX_LENGTH
@@ -98,6 +100,8 @@ data class TodayUiState(
     /** ▶ picked a to-do: the screen switches to the timer and acknowledges with [TodayAction.TimerOpened]. */
     val openTimer: Boolean = false,
     val activities: List<Activity> = emptyList(),
+    /** The journal folder can't be written to: one line asks to pick it again. */
+    val journalLost: Boolean = false,
 )
 
 sealed interface TodayAction {
@@ -149,6 +153,8 @@ sealed interface TodayAction {
     data object DeleteEdited : TodayAction
 
     data object CloseEditor : TodayAction
+
+    data object PickJournalFolder : TodayAction
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -161,13 +167,20 @@ class TodayViewModel(
     private val starter: TodoStarter,
     private val zones: TimeZoneSource,
     private val clock: Clock,
+    private val journal: JournalStorage,
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
 
     private val items = days.day.flatMapLatest { day -> agenda.day(day).map { day to it } }
 
     val uiState: StateFlow<TodayUiState> =
-        combine(items, sessions.history, controller.state, activities.activities, local) { (day, all), history, timer, acts, ui ->
+        combine(
+            items,
+            sessions.history,
+            controller.state,
+            combine(activities.activities, journal.folder, ::Pair),
+            local,
+        ) { (day, all), history, timer, (acts, folder), ui ->
             val zone = zones.current()
             val running = timer.agendaItemUid.takeIf { timer.snapshot.workInProgress }
             val live = if (running != null) PomodoroEngine.focused(timer.snapshot, clock.now()) else Duration.ZERO
@@ -196,6 +209,7 @@ class TodayViewModel(
                 notice = ui.notice,
                 openTimer = ui.openTimer,
                 activities = acts,
+                journalLost = folder is JournalFolder.Lost,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState(day = days.day.value))
 
@@ -222,6 +236,7 @@ class TodayViewModel(
             TodayAction.Save -> save()
             TodayAction.DeleteEdited -> deleteEdited()
             TodayAction.CloseEditor -> local.update { it.copy(editor = null) }
+            TodayAction.PickJournalFolder -> journal.pickFolder()
         }
     }
 

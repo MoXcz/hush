@@ -3,6 +3,7 @@ package app.hush.android.di
 
 import app.hush.android.alarm.AlarmReminderAlarms
 import app.hush.android.alarm.AlarmWakeupScheduler
+import app.hush.android.journal.SafJournalStorage
 import app.hush.android.notification.NotificationLevelAlerts
 import app.hush.android.notification.NotificationPermission
 import app.hush.android.notification.NotificationPhaseAlerts
@@ -21,6 +22,7 @@ import app.hush.core.DeviceFeatures
 import app.hush.data.db.createAppDatabase
 import app.hush.data.prefs.createSettingsDataStore
 import app.hush.detox.LevelAlerts
+import app.hush.journal.JournalStorage
 import app.hush.sync.Pairing
 import app.hush.sync.SyncRole
 import app.hush.sync.SyncScheduler
@@ -46,13 +48,14 @@ val androidModule =
                     .orEmpty(),
             )
         }
-        single { DeviceFeatures(blocking = true, lockScreen = true, syncRole = SyncRole.Client, appUsage = true) }
+        single { DeviceFeatures(blocking = true, lockScreen = true, syncRole = SyncRole.Client, appUsage = true, journal = true) }
         single<AppUsageReader> { UsageStatsAppUsageReader(androidContext(), get()) }
         single { createSettingsDataStore(androidContext()) }
         single { ForegroundActivity() }
         single<WakeupScheduler> { AlarmWakeupScheduler(androidContext()) }
         single<ReminderAlarms> { AlarmReminderAlarms(androidContext()) }
         single<ReminderNotifier> { NotificationReminderNotifier(androidContext()) }
+        single<JournalStorage> { SafJournalStorage(androidContext(), get(), get(), get(), get()) }
         single<PhaseAlerts> { NotificationPhaseAlerts(androidContext()) }
         single<LevelAlerts> { NotificationLevelAlerts(androidContext()) }
         single { createAppDatabase(androidContext(), get()) }

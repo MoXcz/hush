@@ -9,6 +9,7 @@ import app.hush.android.service.TimerServiceStarter
 import app.hush.android.setup.ForegroundActivity
 import app.hush.android.sync.JobSchedulerSyncScheduler
 import app.hush.di.sharedModules
+import app.hush.journal.JournalController
 import app.hush.sync.PeerStore
 import app.hush.today.DayRollover
 import app.hush.today.ReminderController
@@ -31,6 +32,7 @@ class HushApp : Application() {
         get<TimerServiceStarter>().start()
         get<DayRollover>().start()
         get<ReminderController>().start()
+        get<JournalController>().start()
         // The sync job is persisted; this only puts it back if the system no longer has it while paired.
         get<CoroutineScope>().launch {
             try {

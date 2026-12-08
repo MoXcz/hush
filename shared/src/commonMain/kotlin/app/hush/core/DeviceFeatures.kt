@@ -18,4 +18,6 @@ data class DeviceFeatures(
     val appUsage: Boolean = true,
     /** Settings has a row to turn recording on: usage access on Android, Hush's own switch on the desktop. */
     val appUsageAccess: Boolean = true,
+    /** Day files can be written to a folder picked here (the phone only: one writer per vault). */
+    val journal: Boolean = false,
 )

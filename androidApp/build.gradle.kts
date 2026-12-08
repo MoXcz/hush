@@ -120,6 +120,7 @@ dependencies {
     implementation(project.dependencies.platform(libs.koin.bom))
     implementation(libs.koin.android)
     implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.datetime)
     implementation(libs.datastore.preferences.core)
 
     testImplementation(libs.kotlin.test.junit)

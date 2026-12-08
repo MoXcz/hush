@@ -22,6 +22,8 @@ import app.hush.desktop.usage.HyprlandWatcher
 import app.hush.desktop.usage.UsageSwitch
 import app.hush.desktop.usage.hyprlandSocketDirectory
 import app.hush.detox.LevelAlerts
+import app.hush.journal.JournalStorage
+import app.hush.journal.NoJournal
 import app.hush.sync.NoSync
 import app.hush.sync.Pairing
 import app.hush.sync.SyncRole
@@ -71,6 +73,7 @@ fun desktopModule(
     single { createSettingsDataStore { settingsFile.absolutePath } }
     single { createAppDatabase(dataDirectory, get()) }
     singleOf(::NoBlocker) binds arrayOf(Blocker::class, BlockerSetup::class)
+    single<JournalStorage> { NoJournal() }
     single { NoWakeups() } binds arrayOf(WakeupScheduler::class, ReminderAlarms::class)
     singleOf(::DesktopAlerts) binds arrayOf(PhaseAlerts::class, LevelAlerts::class, ReminderNotifier::class)
     // The desktop is the sync host: it shows the code and answers; it never starts a sync itself.

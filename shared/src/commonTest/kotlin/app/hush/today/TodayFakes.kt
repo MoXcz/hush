@@ -30,6 +30,11 @@ class FakeAgendaRepository(
             all.filter { it.day == day && it.uid !in gone }.sortedWith(compareBy({ it.position }, { it.createdAt }))
         }
 
+    override fun carriedPast(day: LocalDate): Flow<List<AgendaItem>> =
+        combine(items, deleted) { all, gone ->
+            all.filter { it.uid !in gone && it.kind == AgendaKind.Todo && !it.fromTemplate && it.createdDay <= day && it.day > day }
+        }
+
     override suspend fun item(uid: String): AgendaItem? = items.value.firstOrNull { it.uid == uid && it.uid !in deleted.value }
 
     override suspend fun add(

@@ -39,7 +39,7 @@ Why some versions are what they are:
 shared/          KMP library (com.android.kotlin.multiplatform.library): all logic and all UI
                  (Compose MP), the Blocker interface, FakeBlocker. Targets android and jvm.
 androidApp/      the Android app: Application, MainActivity, TimerService, notifications, alarms,
-                 Koin wiring, sync client, usage reader
+                 Koin wiring, sync client, usage reader, journal folder (SAF)
 blocker-native/  com.android.library: the accessibility-service blocker and its block screen
 desktopApp/      kotlin("jvm") + Compose Desktop: main(), window, Koin wiring, alerts, XDG
                  directories, sync host, focused-window tracking (Hyprland)
@@ -106,7 +106,8 @@ testable without a device.
 Base package and `applicationId` `app.hush` (permanent); debug builds add `.debug` and install side
 by side, each with its own data and accessibility service. Packages are by feature first:
 `core`, `blocker`, `blocklists`, `timer`, `detox`, `panic`, `history`, `tags`, `activities`,
-`rules` (app → activity), `usage`, `stats`, `today` (to-dos, notes, day templates, rollover),
+`rules` (app → activity), `usage`, `stats`, `today` (to-dos, notes, day templates, rollover,
+reminders), `journal` (the day's Markdown file),
 `settings`, `sync`, `data/db`, `data/prefs`, `ui`, `di`, each with a `ui/` subpackage for its
 screens.
 
@@ -235,6 +236,14 @@ reminder and a day start a minute after local midnight, so a template's reminder
 Hush isn't opened. `ReminderBootReceiver` is enabled only while reminders are on. While the app
 runs the controller also waits in process (the desktop's only way). Third channel: "Reminders"
 (default importance); Start opens the timer on that to-do (`OPEN_TODO_EXTRA`).
+
+**Day files (phone only).** `DayFile.render` (pure) makes `<folder>/YYYY-MM-DD.md`;
+`JournalController` writes today and yesterday 3 s after a change (a phase started before midnight
+belongs to yesterday). A day's file keeps the one-off to-dos that moved on from it, as open.
+`SafJournalStorage` uses `OpenDocumentTree` with a persisted grant, finds the file by name and
+overwrites it (`"wt"`); it never reads a file's contents and never deletes one (a day that becomes
+empty keeps its last file, so a reset can't remove notes). A lost grant or folder turns the state to
+`Lost`, and Today shows one line to pick it again. The desktop binds `NoJournal`: one writer per vault.
 
 **The built-in blocker.** An accessibility service listening only to window changes
 (`typeWindowStateChanged`, `canRetrieveWindowContent="false"`, `isAccessibilityTool="false"` set

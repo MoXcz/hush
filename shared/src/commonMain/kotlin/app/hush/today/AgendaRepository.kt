@@ -26,6 +26,9 @@ interface AgendaRepository {
     /** The to-dos and notes of [day], in list order; deleted ones are left out. */
     fun day(day: LocalDate): Flow<List<AgendaItem>>
 
+    /** One-off to-dos that were open at the end of [day] and moved on to a later day. */
+    fun carriedPast(day: LocalDate): Flow<List<AgendaItem>>
+
     suspend fun item(uid: String): AgendaItem?
 
     /** Adds at the end of [day]'s list. A note gets no target and no reminder. Returns the new uid. */
@@ -60,6 +63,9 @@ class RoomAgendaRepository(
     private val identity: DeviceIdentity,
 ) : AgendaRepository {
     override fun day(day: LocalDate): Flow<List<AgendaItem>> = dao.day(day.toString()).map { rows -> rows.map { it.toItem() } }
+
+    override fun carriedPast(day: LocalDate): Flow<List<AgendaItem>> =
+        dao.carriedPast(day.toString()).map { rows -> rows.map { it.toItem() } }
 
     override suspend fun item(uid: String): AgendaItem? = dao.get(uid)?.takeIf { !it.deleted }?.toItem()
 

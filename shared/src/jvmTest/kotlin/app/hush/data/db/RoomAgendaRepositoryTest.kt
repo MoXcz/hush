@@ -222,4 +222,16 @@ class RoomAgendaRepositoryTest {
             assertEquals(now.toEpochMilliseconds(), assertNotNull(database.templateDao().item(items[0].uid)).updatedAtMillis)
             assertTrue(assertNotNull(database.templateDao().item(items[0].uid)).deleted)
         }
+
+    @Test
+    fun `a day knows the one-off to-dos that moved on from it`() =
+        runBlocking {
+            weekdaysTemplate()
+            agenda.rollover(monday)
+            agenda.add(friday, AgendaDraft(AgendaKind.Todo, "Llamar al banco"))
+            agenda.rollover(tuesday)
+            assertEquals(listOf("Llamar al banco"), agenda.carriedPast(friday).first().map { it.text })
+            assertEquals(listOf("Llamar al banco"), agenda.carriedPast(monday).first().map { it.text })
+            assertTrue(agenda.carriedPast(tuesday).first().isEmpty())
+        }
 }

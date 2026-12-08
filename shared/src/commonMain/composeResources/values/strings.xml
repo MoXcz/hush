@@ -297,6 +297,11 @@
   <string name="today_save">Save</string>
   <string name="settings_today">Today</string>
   <string name="settings_templates">Day templates</string>
+  <string name="settings_journal_folder">Journal folder</string>
+  <string name="settings_journal_folder_none">Not set. A Markdown file per day goes here</string>
+  <string name="settings_journal_folder_lost">Can't write there any more. Tap to pick it again</string>
+  <string name="today_journal_lost">Hush can't write to the journal folder any more.</string>
+  <string name="today_journal_pick">Pick it again</string>
   <string name="settings_reminders">Reminders</string>
   <string name="settings_reminders_summary">One notification at each suggested time</string>
   <string name="settings_templates_none">Copied into Today each morning</string>

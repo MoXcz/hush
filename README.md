@@ -36,6 +36,14 @@ Hush builds on [Tomato](https://github.com/nsh07/Tomato) and
   </tr>
 </table>
 
+- **Today.** A to-do list for the day: to-dos copied each morning from your day templates
+  (Settings → Today), a daily target in minutes, a reminder at a suggested time and ▶ to start the
+  timer on one. Notes go under Log. Unfinished one-off to-dos move to the next day.
+- **Journal (Android).** Pick a folder (Settings → Today → Journal folder) and Hush writes one
+  Markdown file per day, `YYYY-MM-DD.md`, for Obsidian or any notes app. Hush only writes these
+  files; edits to them are replaced.
+- **Keep counting after the end.** Settings → Timer: a work phase counts up past 0 until you tap
+  Finish, and all of it counts.
 - **App blocking (Android).** During a work phase or detox level, apps on your Deep work or Detox
   list get a block screen. Hush only reads which app is in front. Turn it on in Settings → App
   blocking.

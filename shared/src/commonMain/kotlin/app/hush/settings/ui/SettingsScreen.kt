@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hush.blocker.ProfileId
 import app.hush.blocklists.ui.BlockListRows
 import app.hush.detox.ui.levelLabel
+import app.hush.journal.JournalFolder
 import app.hush.resources.Res
 import app.hush.resources.activity_add
 import app.hush.resources.activity_edit
@@ -79,6 +80,9 @@ import app.hush.resources.settings_detox
 import app.hush.resources.settings_detox_goal
 import app.hush.resources.settings_dim_clock_lock_screen
 import app.hush.resources.settings_dim_clock_lock_screen_summary
+import app.hush.resources.settings_journal_folder
+import app.hush.resources.settings_journal_folder_lost
+import app.hush.resources.settings_journal_folder_none
 import app.hush.resources.settings_long_break
 import app.hush.resources.settings_long_break_after
 import app.hush.resources.settings_minutes
@@ -271,11 +275,12 @@ fun SettingsScreen(
             }
 
             SectionTitle(stringResource(Res.string.settings_today))
+            val todayRows = if (state.journalFolder != null) 3 else 2
             NavRow(
                 label = stringResource(Res.string.settings_templates),
                 onClick = onOpenTemplates,
                 index = 0,
-                count = 2,
+                count = todayRows,
                 supporting = state.templateNames.joinToString(", ").ifEmpty { stringResource(Res.string.settings_templates_none) },
             )
             SwitchRow(
@@ -283,9 +288,23 @@ fun SettingsScreen(
                 checked = state.remindersOn,
                 onChange = { onAction(SettingsAction.SetRemindersOn(it)) },
                 index = 1,
-                count = 2,
+                count = todayRows,
                 supporting = stringResource(Res.string.settings_reminders_summary),
             )
+            state.journalFolder?.let { folder ->
+                NavRow(
+                    label = stringResource(Res.string.settings_journal_folder),
+                    onClick = { onAction(SettingsAction.PickJournalFolder) },
+                    index = 2,
+                    count = todayRows,
+                    supporting =
+                        when (folder) {
+                            JournalFolder.NotSet -> stringResource(Res.string.settings_journal_folder_none)
+                            is JournalFolder.Ready -> folder.name
+                            is JournalFolder.Lost -> stringResource(Res.string.settings_journal_folder_lost)
+                        },
+                )
+            }
 
             if (state.showBlocking) {
                 SectionTitle(stringResource(Res.string.settings_detox))

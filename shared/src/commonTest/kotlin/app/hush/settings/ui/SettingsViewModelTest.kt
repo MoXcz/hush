@@ -8,6 +8,8 @@ import app.hush.blocker.BlockerSetup
 import app.hush.blocker.fake.FakeBlocker
 import app.hush.blocklists.FakeBlockListRepository
 import app.hush.core.DeviceFeatures
+import app.hush.journal.FakeJournalStorage
+import app.hush.journal.JournalFolder
 import app.hush.rules.ActivityRule
 import app.hush.rules.FakeActivityRuleRepository
 import app.hush.settings.FakeSettingsRepository
@@ -73,6 +75,7 @@ class SettingsViewModelTest {
     }
 
     private val peers = FakePeerStore()
+    private val journal = FakeJournalStorage(JournalFolder.NotSet)
 
     private fun TestScope.viewModel(
         features: DeviceFeatures = DeviceFeatures(),
@@ -101,6 +104,7 @@ class SettingsViewModelTest {
             sync,
             clock,
             FakeTemplateRepository(),
+            journal,
             features,
         ).also { vm -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} } }
     }
@@ -117,6 +121,19 @@ class SettingsViewModelTest {
             vm.onAction(SettingsAction.SetOverflowAfterEnd(true))
             assertTrue(settings.settings.value.overflowAfterEnd)
             assertTrue(vm.uiState.value.overflowAfterEnd)
+        }
+
+    @Test
+    fun `the journal folder row shows only where day files are written, and opens the picker`() =
+        runTest {
+            vm = viewModel()
+            assertNull(vm.uiState.value.journalFolder)
+            vm = viewModel(features = DeviceFeatures(journal = true))
+            assertEquals(JournalFolder.NotSet, vm.uiState.value.journalFolder)
+            journal.folder.value = JournalFolder.Lost
+            assertEquals(JournalFolder.Lost, vm.uiState.value.journalFolder)
+            vm.onAction(SettingsAction.PickJournalFolder)
+            assertEquals(1, journal.picks)
         }
 
     @Test

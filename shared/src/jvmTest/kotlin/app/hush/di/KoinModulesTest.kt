@@ -7,6 +7,7 @@ import app.hush.blocker.BlockerSetup
 import app.hush.core.DeviceFeatures
 import app.hush.data.db.AppDatabase
 import app.hush.detox.LevelAlerts
+import app.hush.journal.JournalStorage
 import app.hush.sync.Pairing
 import app.hush.sync.SyncScheduler
 import app.hush.sync.SyncTransport
@@ -42,6 +43,7 @@ class KoinModulesTest {
                 SyncScheduler::class,
                 AppUsageReader::class,
                 ReminderAlarms::class,
+                JournalStorage::class,
                 ReminderNotifier::class,
                 // BlockListViewModel's list id, passed as a parameter.
                 String::class,
