@@ -10,6 +10,7 @@ import app.hush.android.setup.ForegroundActivity
 import app.hush.android.sync.JobSchedulerSyncScheduler
 import app.hush.di.sharedModules
 import app.hush.sync.PeerStore
+import app.hush.today.DayRollover
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
@@ -27,6 +28,7 @@ class HushApp : Application() {
         registerActivityLifecycleCallbacks(get<ForegroundActivity>())
         TimerNotifications.createChannels(this)
         get<TimerServiceStarter>().start()
+        get<DayRollover>().start()
         // The sync job is persisted; this only puts it back if the system no longer has it while paired.
         get<CoroutineScope>().launch {
             try {

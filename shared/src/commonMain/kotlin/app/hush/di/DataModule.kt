@@ -14,4 +14,6 @@ val dataModule =
         single { get<AppDatabase>().activityDao() }
         single { get<AppDatabase>().sessionAppDao() }
         single { get<AppDatabase>().activityRuleDao() }
+        single { get<AppDatabase>().agendaDao() }
+        single { get<AppDatabase>().templateDao() }
     }

@@ -298,14 +298,43 @@ class MigrationTest {
         }
 
     @Test
-    fun `migrating 1 to 8 runs every step`(): Unit =
+    fun `migrating 1 to 9 runs every step`(): Unit =
         runBlocking {
             helper.createDatabase(1).close()
             helper
                 .runMigrationsAndValidate(
-                    8,
-                    listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8),
+                    9,
+                    listOf(
+                        MIGRATION_1_2,
+                        MIGRATION_2_3,
+                        MIGRATION_3_4,
+                        MIGRATION_4_5,
+                        MIGRATION_5_6,
+                        MIGRATION_6_7,
+                        MIGRATION_7_8,
+                        MIGRATION_8_9,
+                    ),
                 ).close()
+        }
+
+    @Test
+    fun `migrating 8 to 9 keeps every session and starts with an empty Today list`(): Unit =
+        runBlocking {
+            helper.createDatabase(8).use { db ->
+                db.execSQL(
+                    "INSERT INTO session (id, type, profileId, plannedMinutes, startedAtMillis, endedAtMillis, outcome, tagId, uid, " +
+                        "focusedMillis) VALUES (1, 'Work', 'deep', 25, 1000, 2000, 'Completed', 1, 'u1', 1000)",
+                )
+            }
+            helper.runMigrationsAndValidate(9, listOf(MIGRATION_8_9)).use { db ->
+                assertEquals(
+                    listOf(listOf("u1", 1000L, null)),
+                    db.selectRows("SELECT uid, focusedMillis, agendaItemUid FROM session"),
+                )
+                listOf("agenda_item", "template", "template_item", "day_copy").forEach { table ->
+                    assertEquals(listOf(listOf(0L)), db.selectRows("SELECT COUNT(*) FROM $table"))
+                }
+            }
         }
 
     @Test

@@ -19,6 +19,7 @@ import app.hush.desktop.di.desktopModule
 import app.hush.desktop.sync.DesktopSyncHost
 import app.hush.desktop.usage.FocusTracking
 import app.hush.di.sharedModules
+import app.hush.today.DayRollover
 import app.hush.ui.App
 import org.koin.core.context.startKoin
 import java.awt.Toolkit
@@ -46,6 +47,7 @@ fun main() {
     syncHost.start()
     val focusTracking = koin.getOrNull<FocusTracking>()
     focusTracking?.start()
+    koin.get<DayRollover>().start()
 
     application {
         // Phone-shaped, like the screens it shows.

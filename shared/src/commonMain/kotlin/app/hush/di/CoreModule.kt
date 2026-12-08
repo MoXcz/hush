@@ -3,6 +3,7 @@ package app.hush.di
 
 import app.hush.core.AppDispatchers
 import app.hush.core.ApplicationScope
+import app.hush.core.TimeZoneSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -20,6 +21,7 @@ val coreModule =
         single<Clock> { Clock.System }
         // A factory, so a time zone change on the device is picked up by the next screen that asks.
         factory { TimeZone.currentSystemDefault() }
+        single { TimeZoneSource { TimeZone.currentSystemDefault() } }
     }
 
 /**
@@ -40,4 +42,5 @@ val sharedModules =
         timerModule,
         detoxModule,
         syncModule,
+        todayModule,
     )

@@ -31,6 +31,7 @@ interface SessionRepository {
         outcome: SessionOutcome,
         activityId: ActivityId? = null,
         focused: Duration? = null,
+        agendaItemUid: String? = null,
     ): String
 
     /** Opens a detox attempt row; it stays open (no end, no outcome) until [finish]. */
@@ -66,6 +67,7 @@ class RoomSessionRepository(
         outcome: SessionOutcome,
         activityId: ActivityId?,
         focused: Duration?,
+        agendaItemUid: String?,
     ): String {
         val uid = Uuid.random().toString()
         dao.insert(
@@ -80,6 +82,7 @@ class RoomSessionRepository(
                 uid = uid,
                 activityId = activityId?.value,
                 focusedMillis = focused?.inWholeMilliseconds,
+                agendaItemUid = agendaItemUid,
             ),
         )
         return uid
@@ -125,4 +128,5 @@ private fun SessionEntity.toSession(): Session =
         activityId = activityId?.let(::ActivityId),
         uid = uid,
         focused = focusedMillis?.milliseconds,
+        agendaItemUid = agendaItemUid,
     )

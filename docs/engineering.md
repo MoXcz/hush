@@ -106,8 +106,9 @@ testable without a device.
 Base package and `applicationId` `app.hush` (permanent); debug builds add `.debug` and install side
 by side, each with its own data and accessibility service. Packages are by feature first:
 `core`, `blocker`, `blocklists`, `timer`, `detox`, `panic`, `history`, `tags`, `activities`,
-`rules` (app → activity), `usage`, `stats`, `settings`, `sync`, `data/db`, `data/prefs`, `ui`, `di`,
-each with a `ui/` subpackage for its screens.
+`rules` (app → activity), `usage`, `stats`, `today` (to-dos, notes, day templates, rollover),
+`settings`, `sync`, `data/db`, `data/prefs`, `ui`, `di`, each with a `ui/` subpackage for its
+screens.
 
 | Thing | Convention | Example |
 | --- | --- | --- |
@@ -277,11 +278,17 @@ computer opens no port and announces nothing.
   exported to `shared/schemas` and committed. Every version bump gets a migration and a jvmTest
   (`MigrationTestHelper`); never `fallbackToDestructiveMigration`. Migrations keep producing their
   own version's rows (frozen seed SQL).
-- **Tables** (version 8): `session` (work phases and detox attempts, with `uid`, `tagId`,
-  `activityId`, `focusedMillis`), `tag` (timer presets), `block_list` + `block_list_app`,
-  `activity`, `session_app` (apps per phase, keyed by the session's **uid** so synced rows attach
-  on both devices) and `activity_rule` (app key → activity uid). Seeded tags have fixed uids on
-  every install.
+- **Tables** (version 9): `session` (work phases and detox attempts, with `uid`, `tagId`,
+  `activityId`, `focusedMillis`, `agendaItemUid`), `tag` (timer presets), `block_list` +
+  `block_list_app`, `activity`, `session_app` (apps per phase, keyed by the session's **uid** so
+  synced rows attach on both devices), `activity_rule` (app key → activity uid), and the Today
+  list: `agenda_item`, `template`, `template_item` (all keyed by uid) and `day_copy` (days already
+  filled from the templates). Seeded tags have fixed uids on every install.
+- **Days** are local dates in the injected `TimeZone`, stored as ISO strings; times of day as
+  minutes since midnight. A work phase belongs to the day it started. `DayRollover` fills a day
+  once (`day_copy`) and moves unfinished one-off to-dos to it; a template copy's uid is
+  `<template item uid>@<day>` and is stamped `updatedAt = 0`, so copies made on both devices merge
+  and any real edit or delete wins.
 - **Synced records** (tags, activities, rules) carry `updatedAtMillis`/`updatedBy` and a `deleted`
   tombstone and merge last-writer-wins; sessions and app rows are a union and never overwritten.
   Tag edits use column-specific updates so the uid is never wiped.

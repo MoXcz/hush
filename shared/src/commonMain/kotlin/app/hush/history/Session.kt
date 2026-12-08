@@ -44,6 +44,8 @@ data class Session(
     val uid: String = "",
     /** Time a work phase actually ran (pauses out, overflow in); null for rows from before it was kept. */
     val focused: Duration? = null,
+    /** The to-do this work phase was spent on (its uid), if any. */
+    val agendaItemUid: String? = null,
 ) {
     val plannedEnd: Instant get() = startedAt + plannedMinutes.minutes
 }

@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.hush.sync.SyncController
 import app.hush.sync.SyncTrigger
+import app.hush.today.DayRollover
 import app.hush.ui.App
 import app.hush.ui.navigation.OPEN_PANIC_EXTRA
 import org.koin.android.ext.android.get
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // Throttled and a no-op while unpaired.
         get<SyncController>().launchSync(SyncTrigger.Open)
+        get<DayRollover>().launch()
     }
 
     override fun onNewIntent(intent: Intent) {

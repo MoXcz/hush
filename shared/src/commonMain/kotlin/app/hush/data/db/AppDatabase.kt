@@ -19,8 +19,12 @@ const val DATABASE_FILE_NAME = "hush.db"
         ActivityEntity::class,
         SessionAppEntity::class,
         ActivityRuleEntity::class,
+        AgendaItemEntity::class,
+        TemplateEntity::class,
+        TemplateItemEntity::class,
+        DayCopyEntity::class,
     ],
-    version = 8,
+    version = 9,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -37,6 +41,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun sessionAppDao(): SessionAppDao
 
     abstract fun activityRuleDao(): ActivityRuleDao
+
+    abstract fun agendaDao(): AgendaDao
+
+    abstract fun templateDao(): TemplateDao
 }
 
 @Suppress("KotlinNoActualForExpect")
@@ -56,6 +64,14 @@ fun buildAppDatabase(
     builder
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(dispatchers.io)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
-        .addCallback(SeedDefaultsCallback)
+        .addMigrations(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+            MIGRATION_8_9,
+        ).addCallback(SeedDefaultsCallback)
         .build()

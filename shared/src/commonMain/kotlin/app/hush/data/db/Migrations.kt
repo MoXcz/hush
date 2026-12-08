@@ -202,3 +202,33 @@ val MIGRATION_7_8 =
             connection.execSQL("ALTER TABLE `session` ADD COLUMN `focusedMillis` INTEGER")
         }
     }
+
+/** Version 9 adds the Today list: to-dos and notes, day templates, filled days, and the to-do of a work phase. */
+val MIGRATION_8_9 =
+    object : Migration(8, 9) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.execSQL(
+                "CREATE TABLE IF NOT EXISTS `agenda_item` (`uid` TEXT NOT NULL, `day` TEXT NOT NULL, `kind` TEXT NOT NULL, " +
+                    "`text` TEXT NOT NULL, `targetMinutes` INTEGER, `remindAtMinute` INTEGER, `activityUid` TEXT, " +
+                    "`templateItemUid` TEXT, `createdDay` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, " +
+                    "`doneAtMillis` INTEGER, `position` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, " +
+                    "`updatedAtMillis` INTEGER NOT NULL, `updatedBy` TEXT NOT NULL, PRIMARY KEY(`uid`))",
+            )
+            connection.execSQL("CREATE INDEX IF NOT EXISTS `index_agenda_item_day` ON `agenda_item` (`day`)")
+            connection.execSQL(
+                "CREATE TABLE IF NOT EXISTS `template` (`uid` TEXT NOT NULL, `name` TEXT NOT NULL, `weekdays` INTEGER NOT NULL, " +
+                    "`position` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, " +
+                    "`updatedBy` TEXT NOT NULL, PRIMARY KEY(`uid`))",
+            )
+            connection.execSQL(
+                "CREATE TABLE IF NOT EXISTS `template_item` (`uid` TEXT NOT NULL, `templateUid` TEXT NOT NULL, `text` TEXT NOT NULL, " +
+                    "`targetMinutes` INTEGER, `remindAtMinute` INTEGER, `activityUid` TEXT, `position` INTEGER NOT NULL, " +
+                    "`deleted` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, `updatedBy` TEXT NOT NULL, PRIMARY KEY(`uid`))",
+            )
+            connection.execSQL("CREATE INDEX IF NOT EXISTS `index_template_item_templateUid` ON `template_item` (`templateUid`)")
+            connection.execSQL(
+                "CREATE TABLE IF NOT EXISTS `day_copy` (`day` TEXT NOT NULL, `copiedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`day`))",
+            )
+            connection.execSQL("ALTER TABLE `session` ADD COLUMN `agendaItemUid` TEXT")
+        }
+    }

@@ -23,4 +23,6 @@ data class SessionEntity(
     val activityId: Long? = null,
     /** Time a work phase actually ran, in ms; null for detox attempts and rows from before version 8. */
     val focusedMillis: Long? = null,
+    /** The to-do a work phase was started on (its uid), if any. */
+    val agendaItemUid: String? = null,
 )

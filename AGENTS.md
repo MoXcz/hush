@@ -8,10 +8,13 @@ Read this file before you touch code. It holds the rules; the details live in [`
 Pomodoro timer with tags, a "detox path" of levels that get longer, a panic button with a short
 grounding exercise, history and stats, built-in app blocking (an accessibility service in
 `:blocker-native`, behind our own `Blocker` interface), the apps used during focus, and sync between
-the phone and the desktop over the local network.
+the phone and the desktop over the local network. The **Today** tab is a daily to-do list: to-dos
+copied each morning from day templates, daily targets in minutes, reminders, timestamped notes, and
+a ▶ that starts the timer on a to-do. The phone writes each day to a Markdown file in a folder the
+user picks.
 
-Principles: one screen does one thing, few settings, no shame, friction over walls. When scope is
-unclear, ask the user.
+Principles: one screen does one thing (the tabs are Timer, Today, Path, Settings), few settings,
+no shame, friction over walls. When scope is unclear, ask the user.
 
 Reference code (GPL-3, read-only, cloned locally by whoever set up the session):
 
@@ -27,8 +30,9 @@ Reference code (GPL-3, read-only, cloned locally by whoever set up the session):
 2. **Work on the current task only.** Don't scaffold future features.
 3. **Follow the [engineering guide](docs/engineering.md).** If a rule doesn't fit, don't quietly
    break it: change the rule there (with the reason) in the same change and say so.
-4. **Test commonMain logic.** Every rule in `timer/`, `detox/`, `history/` and the ViewModels gets
-   unit tests in `commonTest`. Use fakes, not mocks. A change to logic without a test is not done.
+4. **Test commonMain logic.** Every rule in `timer/`, `detox/`, `history/`, `today/` and the
+   ViewModels gets unit tests in `commonTest`. Use fakes, not mocks. A change to logic without a
+   test is not done.
 5. **Respect the Blocker boundary** ([guide §3](docs/engineering.md#3-the-blocker-boundary)). It's
    the one architectural rule we never bend; run its grep before finishing a change that touches
    blocking.

@@ -36,9 +36,25 @@ class FakeSessionRepository(
         outcome: SessionOutcome,
         activityId: ActivityId?,
         focused: Duration?,
+        agendaItemUid: String?,
     ): String {
         val id = SessionId(nextId++)
-        add(Session(id, SessionType.Work, profile, plannedMinutes, startedAt, endedAt, outcome, tagId, activityId, uidOf(id), focused))
+        add(
+            Session(
+                id,
+                SessionType.Work,
+                profile,
+                plannedMinutes,
+                startedAt,
+                endedAt,
+                outcome,
+                tagId,
+                activityId,
+                uidOf(id),
+                focused,
+                agendaItemUid,
+            ),
+        )
         return uidOf(id)
     }
 
